@@ -125,10 +125,12 @@ def test_flags_cover_every_amount_hit_with_regex_times():
         ("ghee itna", 30.0, 2, FlagLabel.estimated),       # H0 + H1 merged (same sentence)
         ("itna doodh", 80.1, 4, FlagLabel.estimated),
         ("cheeni thodi", 113.6, 5, FlagLabel.missing),
-        ("elaichi andaaz se", 143.0, 6, FlagLabel.missing),  # estimated without reason -> missing
+        ("elaichi andaaz se", 143.0, 6, FlagLabel.estimated),  # model gave no reason -> default table
     ]
-    elaichi = r.flags[-1]
-    assert elaichi.value is None and elaichi.reason is None
+    ghee, doodh, cheeni, elaichi = r.flags
+    assert ghee.value == "~2-3 tbsp"                  # normalizer's table beats the model's guess
+    assert cheeni.value is None                       # taste ingredient: never guessed
+    assert elaichi.value == "~4-5 elaichi, kuti hui" and "Dadi didn't say" in elaichi.reason
 
 
 def test_every_value_has_label_and_estimates_have_reasons():
@@ -139,10 +141,10 @@ def test_every_value_has_label_and_estimates_have_reasons():
             assert f.reason
 
 
-def test_model_skipping_all_flags_still_gets_missing_flags():
+def test_model_skipping_all_flags_still_gets_flags_from_normalizer():
     r = build(RecipeDraft(steps=[S(0), S(1), S(4)]))
     assert [(f.time, f.label) for f in r.flags] == [
-        (30.0, "missing"), (80.1, "missing"), (113.6, "missing"), (143.0, "missing"),
+        (30.0, "estimated"), (80.1, "estimated"), (113.6, "missing"), (143.0, "estimated"),
     ]
     assert r.flags[0].phrase == "ab ghee itna daalo andaaz"  # regex snippet as fallback phrase
 
@@ -153,9 +155,32 @@ def test_hallucinated_hit_ids_are_dropped():
     assert all(f.phrase != "made up" for f in r.flags)
 
 
-def test_said_without_value_becomes_missing():
+def test_label_cleaning_rules():
+    from backend.agent.steps import _clean_label
+    assert _clean_label(FlagLabel.said, "  ", None)[0] == FlagLabel.missing
+    assert _clean_label(FlagLabel.estimated, "~1 cup", None)[0] == FlagLabel.missing
+    assert _clean_label(FlagLabel.missing, "2 cup", "x") == (FlagLabel.missing, None, None)
+    assert _clean_label(FlagLabel.estimated, "~1 cup", "usual") == (FlagLabel.estimated, "~1 cup", "usual")
+
+
+def test_said_without_value_falls_back_to_default_table():
     draft = RecipeDraft(steps=[S(0), S(1)], flags=[F([0, 1], "ghee itna", "said", "  ")])
-    assert build(draft).flags[0].label == FlagLabel.missing
+    f = build(draft).flags[0]
+    assert (f.label, f.value) == (FlagLabel.estimated, "~2-3 tbsp")
+
+
+def test_cook_note_turns_count_into_said_amount():
+    draft = RecipeDraft(steps=[S(0), S(4)], flags=[F([3], "do katori doodh", "missing")])
+    r = build(draft, cook_note="meri chhoti steel ki katori ≈ 150 ml")
+    doodh = next(f for f in r.flags if f.time == 80.1)
+    assert (doodh.label, doodh.value) == (FlagLabel.said, "2 katori (~300 ml)")
+    assert doodh.reason.startswith("cook note:")
+
+
+def test_model_estimate_kept_for_taste_ingredient():
+    draft = RecipeDraft(steps=[S(0), S(5)], flags=[F([4], "cheeni thodi", "estimated", "~1 katori", "halwa usual")])
+    cheeni = next(f for f in build(draft).flags if f.time == 113.6)
+    assert (cheeni.label, cheeni.value) == (FlagLabel.estimated, "~1 katori")
 
 
 def test_optional_until_hit_can_be_flagged():
@@ -170,10 +195,14 @@ def test_ask_dadi_dedupes_case_insensitively():
     assert build(GOOD).ask_dadi == ["Dadi, cheeni kitni?", "Doodh kitni der pakana hai?"]
 
 
-def test_ask_dadi_falls_back_to_missing_flags_and_caps_at_three():
-    r = build(RecipeDraft(steps=[S(0), S(1)]))  # 4 missing flags, no questions
-    assert len(r.ask_dadi) == 3
-    assert r.ask_dadi[0].startswith("Dadi, ")
+def test_ask_dadi_falls_back_to_missing_flags():
+    r = build(RecipeDraft(steps=[S(0), S(1)]))  # only cheeni stays missing, no questions from model
+    assert r.ask_dadi == ["Dadi, 'cheeni thodi aur khoya' mein kitna daalna hai?"]
+
+
+def test_ask_dadi_caps_at_three():
+    r = build(RecipeDraft(steps=[S(0), S(1)], ask_dadi=[f"Q{i}?" for i in range(5)]))
+    assert r.ask_dadi == ["Q0?", "Q1?", "Q2?"]
 
 
 # ---------- retries ----------

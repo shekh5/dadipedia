@@ -15,6 +15,7 @@ from typing import Callable, Optional
 
 from pydantic import BaseModel, Field
 
+from backend.agent.normalize import normalize_quantity
 from backend.agent.prompts import SYSTEM_PROMPT, build_user_prompt
 from backend.agent.transcript import Chunk, Word, chunk_words, load_transcribe, parse_words
 from backend.agent.vague import VagueHit, detect_vague
@@ -96,7 +97,7 @@ def build_recipe(
             draft = drafter(SYSTEM_PROMPT, prompt)
             if draft is None:
                 raise RecipeBuildError("model returned no structured output")
-            steps, flags, ask_dadi = assemble(draft, words, chunks, hits, video_duration)
+            steps, flags, ask_dadi = assemble(draft, words, chunks, hits, video_duration, cook_note)
         except Exception as e:  # validation, repair or model error: retry once with the reason
             error = str(e)[:500]
             continue
@@ -127,9 +128,10 @@ def assemble(
     chunks: list[Chunk],
     hits: list[VagueHit],
     video_duration: Optional[float] = None,
+    cook_note: Optional[str] = None,
 ) -> tuple[list[Step], list[Flag], list[str]]:
     steps = _assemble_steps(draft.steps, words, chunks, video_duration)
-    flags = _assemble_flags(draft.flags, words, hits, steps)
+    flags = _assemble_flags(draft.flags, words, hits, steps, cook_note)
     ask_dadi = _assemble_ask_dadi(draft.ask_dadi, flags)
     return steps, flags, ask_dadi
 
@@ -202,8 +204,27 @@ def _clean_label(label: FlagLabel, value: Optional[str], reason: Optional[str]):
     return label, value, reason
 
 
+def _merge_with_normalizer(
+    llm: tuple[FlagLabel, Optional[str], Optional[str]], text: str, cook_note: Optional[str]
+) -> tuple[FlagLabel, Optional[str], Optional[str]]:
+    """Code beats model for amounts: Dadi's own count+unit, then cook note, then default table.
+    The model's answer is kept only when it says 'said' or the normalizer has nothing."""
+    norm = normalize_quantity(text, cook_note)
+    if norm.label == FlagLabel.said:
+        return norm.label, norm.value, norm.reason
+    if llm[0] == FlagLabel.said:
+        return llm
+    if norm.label == FlagLabel.estimated:
+        return norm.label, norm.value, norm.reason
+    return llm
+
+
 def _assemble_flags(
-    drafts: list[DraftFlag], words: list[Word], hits: list[VagueHit], steps: list[Step]
+    drafts: list[DraftFlag],
+    words: list[Word],
+    hits: list[VagueHit],
+    steps: list[Step],
+    cook_note: Optional[str] = None,
 ) -> list[Flag]:
     sentence = _sentence_ids(words)
     groups: list[dict] = []  # {ids: set[int], draft: DraftFlag | None}
@@ -240,6 +261,9 @@ def _assemble_flags(
         else:
             label, value, reason = _clean_label(d.label, d.value, d.reason)
             phrase = d.phrase.strip() or hits[first].snippet
+        label, value, reason = _merge_with_normalizer(
+            (label, value, reason), f"{phrase} {hits[first].snippet}", cook_note
+        )
         flags.append(
             Flag(phrase=phrase, time=t, step_n=_step_at(steps, t), label=label, value=value, reason=reason)
         )
