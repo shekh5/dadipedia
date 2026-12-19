@@ -16,8 +16,10 @@ import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
+from backend.app import pipeline
 
 from backend.app.models import (
     AskRequest,
@@ -45,6 +47,24 @@ app.add_middleware(
 )
 
 
+def get_backend() -> pipeline.Backend:
+    """AWS functions for real mode. Overridden in tests with an in-memory fake."""
+    try:
+        return pipeline.real_backend()
+    except ImportError as e:
+        raise HTTPException(501, f"AWS clients in backend/aws/ are not ready yet: {e}")
+
+
+def _real(fn, *args):
+    """Run a pipeline call and map its errors to HTTP codes."""
+    try:
+        return fn(*args)
+    except pipeline.NotFound:
+        raise HTTPException(404, "Recipe not found")
+    except pipeline.NotReady as e:
+        raise HTTPException(409, f"Recipe not ready yet ({e}); poll GET /recipes/{{id}} until status is ready")
+
+
 def _demo_recipe() -> Recipe:
     return Recipe.model_validate(json.loads(DEMO_RECIPE_PATH.read_text(encoding="utf-8")))
 
@@ -56,21 +76,20 @@ def health() -> dict:
 
 @app.post("/recipes", response_model=CreateRecipeResponse)
 def create_recipe(body: CreateRecipeRequest) -> CreateRecipeResponse:
-    recipe_id = f"r_{uuid.uuid4().hex[:8]}"
     if MOCK_MODE:
-        return CreateRecipeResponse(recipe_id=recipe_id, upload_url="https://example.com/mock-upload")
-    # TODO(Member 2): backend.aws.s3.presigned_put(f"videos/{recipe_id}.mp4")
-    # TODO(Member 2): backend.aws.dynamo.put_recipe(...) with status=uploaded
-    raise HTTPException(501, "Real mode not implemented yet")
+        return CreateRecipeResponse(recipe_id=f"r_{uuid.uuid4().hex[:8]}", upload_url="https://example.com/mock-upload")
+    return pipeline.create_recipe(get_backend(), body.title, body.cook_note)
 
 
 @app.post("/recipes/{recipe_id}/process", response_model=ProcessResponse)
-def process_recipe(recipe_id: str) -> ProcessResponse:
+def process_recipe(recipe_id: str, background: BackgroundTasks) -> ProcessResponse:
     if MOCK_MODE:
         return ProcessResponse(recipe_id=recipe_id, status=Status.ready)
-    # TODO(Member 2): start Transcribe job, set status=transcribing
-    # TODO(Member 1): when transcript is ready, run backend.agent.steps.build_recipe(...)
-    raise HTTPException(501, "Real mode not implemented yet")
+    b = get_backend()
+    resp, job = _real(pipeline.start_processing, b, recipe_id)
+    if job:  # Transcribe + agent run after the response; the frontend polls GET /recipes/{id}
+        background.add_task(pipeline.run_pipeline, b, recipe_id, job)
+    return resp
 
 
 @app.get("/recipes/{recipe_id}", response_model=Recipe)
@@ -79,8 +98,7 @@ def get_recipe(recipe_id: str) -> Recipe:
         recipe = _demo_recipe()
         recipe.recipe_id = recipe_id
         return recipe
-    # TODO(Member 2): load from DynamoDB, add presigned GET video_url
-    raise HTTPException(501, "Real mode not implemented yet")
+    return _real(pipeline.get_recipe, get_backend(), recipe_id)
 
 
 @app.post("/recipes/{recipe_id}/ask", response_model=AskResponse)
@@ -95,14 +113,15 @@ def ask(recipe_id: str, body: AskRequest) -> AskResponse:
             start=step.start,
             end=step.end,
         )
-    # TODO(Member 1): backend.agent.find_moment.find_moment(recipe, question)
-    raise HTTPException(501, "Real mode not implemented yet")
+    if not body.question:
+        # voice questions need Transcribe on the clip first (backend/aws/), not wired yet
+        raise HTTPException(501, "Voice questions not wired yet; send {question} as text")
+    return _real(pipeline.ask, get_backend(), recipe_id, body.question)
 
 
 @app.post("/audio-url", response_model=AudioUrlResponse)
 def audio_url() -> AudioUrlResponse:
-    key = f"questions/{uuid.uuid4().hex[:8]}.webm"
     if MOCK_MODE:
+        key = f"questions/{uuid.uuid4().hex[:8]}.webm"
         return AudioUrlResponse(audio_key=key, upload_url="https://example.com/mock-upload")
-    # TODO(Member 2): presigned PUT for the voice question
-    raise HTTPException(501, "Real mode not implemented yet")
+    return pipeline.audio_url(get_backend())
