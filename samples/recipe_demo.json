@@ -1,0 +1,97 @@
+{
+  "recipe_id": "r_gajar_demo",
+  "title": "Dadi's Gajar ka Halwa",
+  "status": "ready",
+  "video_key": "videos/r_gajar_demo.mp4",
+  "transcript_key": "transcripts/r_gajar_demo.json",
+  "video_url": null,
+  "cook_note": "meri chhoti steel ki katori ≈ 150 ml",
+  "steps": [
+    {
+      "n": 1,
+      "title": "Gajar dho ke kaddukas karo",
+      "start": 0.0,
+      "end": 22.5,
+      "dadi_quote": "lal wali dilli ki gajar lena, moti moti kaddukas karna",
+      "look_for": ["moti kaddukas", "lal gajar"]
+    },
+    {
+      "n": 2,
+      "title": "Kadhai mein ghee garam karo",
+      "start": 22.5,
+      "end": 41.0,
+      "dadi_quote": "ghee itna daalo, andaaz se",
+      "look_for": ["ghee pighal jaaye"]
+    },
+    {
+      "n": 3,
+      "title": "Gajar ko ghee mein bhuno",
+      "start": 41.0,
+      "end": 78.4,
+      "dadi_quote": "jab tak khushboo na aaye, chalate raho",
+      "look_for": ["rang gehra", "meethi khushboo", "gajar naram"]
+    },
+    {
+      "n": 4,
+      "title": "Doodh daal ke pakao",
+      "start": 78.4,
+      "end": 112.0,
+      "dadi_quote": "bas, ab doodh daalo, itna",
+      "look_for": ["doodh aadha reh jaaye", "gaadha"]
+    },
+    {
+      "n": 5,
+      "title": "Cheeni aur khoya milao",
+      "start": 112.0,
+      "end": 141.5,
+      "dadi_quote": "cheeni thodi, khoya haath se tod ke",
+      "look_for": ["cheeni ghul jaaye", "ghee alag dikhe"]
+    },
+    {
+      "n": 6,
+      "title": "Elaichi aur meve se sajao",
+      "start": 141.5,
+      "end": 160.0,
+      "dadi_quote": "elaichi andaaz se, badaam upar se",
+      "look_for": ["elaichi ki khushboo"]
+    }
+  ],
+  "flags": [
+    {
+      "phrase": "ghee itna",
+      "time": 30.2,
+      "step_n": 2,
+      "label": "estimated",
+      "value": "~3 tbsp",
+      "reason": "default for 1 kg gajar; check her clip"
+    },
+    {
+      "phrase": "itna doodh",
+      "time": 80.1,
+      "step_n": 4,
+      "label": "estimated",
+      "value": "~1 litre",
+      "reason": "cook note: chhoti katori ≈ 150 ml; she pours about 6-7 katori"
+    },
+    {
+      "phrase": "cheeni thodi",
+      "time": 113.6,
+      "step_n": 5,
+      "label": "missing",
+      "value": null,
+      "reason": null
+    },
+    {
+      "phrase": "elaichi andaaz se",
+      "time": 143.0,
+      "step_n": 6,
+      "label": "estimated",
+      "value": "4-5 elaichi, kuti hui",
+      "reason": "common default; not said"
+    }
+  ],
+  "ask_dadi": [
+    "Dadi, 1 kilo gajar mein cheeni kitni daalti ho, ek katori ya zyada?",
+    "Doodh daalne ke baad kitni der pakana hai, jab tak aadha na ho jaaye?"
+  ]
+}
