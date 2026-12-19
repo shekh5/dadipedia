@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Andaaz Se backend - FastAPI + Strands agent on one Lambda with a Function URL.
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: Existing media bucket (created by infra/README.md step 2)
+  TableName:
+    Type: String
+    Default: andaaz_recipes
+  BedrockModelId:
+    Type: String
+    Default: global.anthropic.claude-haiku-5-5
+  AllowedOrigins:
+    Type: String
+    Default: http://localhost:5173
+    Description: Comma-separated frontend origins (add the Amplify URL later)
+
+Resources:
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 1024
+      # Function URLs have no 29 s API Gateway limit; the poll that runs the agent can take ~30-60 s.
+      Timeout: 180
+      Environment:
+        Variables:
+          BUCKET: !Ref BucketName
+          TABLE: !Ref TableName
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          ALLOWED_ORIGINS: !Ref AllowedOrigins
+          TRANSCRIBE_CONFIG: A
+      FunctionUrlConfig:
+        AuthType: NONE   # demo only; CORS is handled by FastAPI, not here, to avoid duplicate headers
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref BucketName
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TableName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - transcribe:StartTranscriptionJob
+                - transcribe:GetTranscriptionJob
+                - transcribe:GetVocabulary
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+                - bedrock:GetInferenceProfile
+                - aws-marketplace:ViewSubscriptions
+              Resource: "*"
+
+Outputs:
+  ApiUrl:
+    Description: Put this in frontend/.env as VITE_API_URL (without the trailing slash)
+    Value: !GetAtt ApiFunctionUrl.FunctionUrl
