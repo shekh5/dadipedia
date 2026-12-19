@@ -1,0 +1,6 @@
+{
+  "Rules": [
+    {"ID": "expire-voice-questions", "Status": "Enabled", "Filter": {"Prefix": "audio/"}, "Expiration": {"Days": 7}},
+    {"ID": "expire-raw-transcribe", "Status": "Enabled", "Filter": {"Prefix": "transcribe-raw/"}, "Expiration": {"Days": 7}}
+  ]
+}
