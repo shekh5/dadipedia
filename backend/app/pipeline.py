@@ -1,0 +1,179 @@
+"""Real-mode flow: upload -> Transcribe -> agent -> DynamoDB -> ask.
+
+main.py calls these functions when MOCK_MODE=false. Every AWS call goes through a
+`Backend` object, so this file has no boto3 code and the tests run with an
+in-memory fake. The real Backend is built from backend/aws/ (AWS owner's folder).
+
+Functions backend/aws/ must provide (names are what real_backend() imports):
+
+    backend/aws/s3.py
+        presigned_put(key: str, content_type: str) -> str       # URL the browser PUTs to
+        presigned_get(key: str) -> str                           # URL the <video> tag plays
+        read_json(key: str) -> dict                              # e.g. the Transcribe output
+    backend/aws/transcribe.py
+        start_job(job_name: str, media_key: str) -> None         # hi-IN, output to S3
+        job_status(job_name: str) -> tuple[str, str | None]      # ("IN_PROGRESS"|"COMPLETED"|"FAILED", transcript S3 key)
+    backend/aws/dynamo.py
+        put_recipe(recipe: Recipe) -> None                       # use backend.app.ddb.recipe_to_item
+        get_recipe(recipe_id: str) -> Recipe | None              # use backend.app.ddb.item_to_recipe
+
+Status flow (contracts/api.md): uploaded -> transcribing -> analysing -> ready (or failed).
+"""
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Callable, Optional
+
+from backend.agent import find_moment as fm
+from backend.agent.steps import build_recipe
+from backend.app.models import (
+    AskResponse,
+    AudioUrlResponse,
+    CreateRecipeResponse,
+    ProcessResponse,
+    Recipe,
+    Status,
+)
+
+log = logging.getLogger(__name__)
+
+POLL_SECONDS = 5.0
+TRANSCRIBE_TIMEOUT = 15 * 60  # a 5-minute video usually transcribes in 1-3 minutes
+
+# Overridable in tests (None = real Bedrock through Strands)
+DRAFTER = None
+ASKER: Optional[fm.Asker] = fm.bedrock_asker
+
+
+class NotFound(Exception):
+    pass
+
+
+class NotReady(Exception):
+    pass
+
+
+@dataclass
+class Backend:
+    presigned_put: Callable[[str, str], str]
+    presigned_get: Callable[[str], str]
+    read_json: Callable[[str], dict]
+    start_job: Callable[[str, str], None]
+    job_status: Callable[[str], tuple[str, Optional[str]]]
+    put_recipe: Callable[[Recipe], None]
+    get_recipe: Callable[[str], Optional[Recipe]]
+
+
+def real_backend() -> Backend:
+    """Wire the functions from backend/aws/. Raises ImportError until they exist."""
+    from backend.aws import dynamo, s3, transcribe
+
+    return Backend(
+        presigned_put=s3.presigned_put,
+        presigned_get=s3.presigned_get,
+        read_json=s3.read_json,
+        start_job=transcribe.start_job,
+        job_status=transcribe.job_status,
+        put_recipe=dynamo.put_recipe,
+        get_recipe=dynamo.get_recipe,
+    )
+
+
+def _load(b: Backend, recipe_id: str) -> Recipe:
+    recipe = b.get_recipe(recipe_id)
+    if recipe is None:
+        raise NotFound(recipe_id)
+    return recipe
+
+
+def _set_status(b: Backend, recipe: Recipe, status: Status) -> Recipe:
+    recipe.status = status
+    b.put_recipe(recipe)
+    return recipe
+
+
+# ---------- endpoints ----------
+
+def create_recipe(b: Backend, title: str, cook_note: Optional[str]) -> CreateRecipeResponse:
+    recipe_id = f"r_{uuid.uuid4().hex[:8]}"
+    video_key = f"videos/{recipe_id}.mp4"
+    b.put_recipe(Recipe(recipe_id=recipe_id, title=title, status=Status.uploaded,
+                        video_key=video_key, cook_note=cook_note))
+    # the browser must send the same Content-Type header, because it is part of the signature
+    return CreateRecipeResponse(recipe_id=recipe_id, upload_url=b.presigned_put(video_key, "video/mp4"))
+
+
+def job_name(recipe_id: str) -> str:
+    # Transcribe job names must be unique per account, so re-processing gets a new suffix
+    return f"dadipedia-{recipe_id}-{int(time.time())}"
+
+
+def start_processing(b: Backend, recipe_id: str) -> tuple[ProcessResponse, Optional[str]]:
+    """Start Transcribe. Returns (response, job name to poll, or None if already running/done)."""
+    recipe = _load(b, recipe_id)
+    if recipe.status in (Status.transcribing, Status.analysing, Status.ready):
+        return ProcessResponse(recipe_id=recipe_id, status=recipe.status), None  # idempotent
+    name = job_name(recipe_id)
+    b.start_job(name, recipe.video_key or f"videos/{recipe_id}.mp4")
+    _set_status(b, recipe, Status.transcribing)
+    return ProcessResponse(recipe_id=recipe_id, status=Status.transcribing), name
+
+
+def run_pipeline(b: Backend, recipe_id: str, name: str, sleep: Callable[[float], None] = time.sleep) -> Recipe:
+    """Background task: wait for Transcribe, run the agent, save. Never raises: failures become status=failed."""
+    try:
+        recipe = _load(b, recipe_id)
+        waited = 0.0
+        while True:
+            state, transcript_key = b.job_status(name)
+            if state == "COMPLETED":
+                break
+            if state == "FAILED":
+                raise RuntimeError(f"Transcribe job {name} failed")
+            if waited >= TRANSCRIBE_TIMEOUT:
+                raise TimeoutError(f"Transcribe job {name} still running after {TRANSCRIBE_TIMEOUT} s")
+            sleep(POLL_SECONDS)
+            waited += POLL_SECONDS
+
+        recipe.transcript_key = transcript_key
+        _set_status(b, recipe, Status.analysing)
+
+        built = build_recipe(
+            b.read_json(transcript_key),
+            recipe_id=recipe_id,
+            title=recipe.title,
+            cook_note=recipe.cook_note,
+            drafter=DRAFTER,
+        )
+        recipe.steps, recipe.flags, recipe.ask_dadi = built.steps, built.flags, built.ask_dadi
+        return _set_status(b, recipe, Status.ready)
+    except Exception:
+        log.exception("pipeline failed for %s", recipe_id)
+        try:
+            recipe = _load(b, recipe_id)
+            return _set_status(b, recipe, Status.failed)
+        except Exception:
+            log.exception("could not mark %s as failed", recipe_id)
+            raise
+
+
+def get_recipe(b: Backend, recipe_id: str) -> Recipe:
+    recipe = _load(b, recipe_id)
+    if recipe.video_key:
+        recipe.video_url = b.presigned_get(recipe.video_key)  # per request, never stored
+    return recipe
+
+
+def ask(b: Backend, recipe_id: str, question: str) -> AskResponse:
+    recipe = _load(b, recipe_id)
+    if recipe.status != Status.ready or not recipe.steps:
+        raise NotReady(f"recipe is {recipe.status.value}")
+    return fm.find_moment(recipe, question, asker=ASKER)
+
+
+def audio_url(b: Backend) -> AudioUrlResponse:
+    key = f"questions/{uuid.uuid4().hex[:8]}.webm"
+    return AudioUrlResponse(audio_key=key, upload_url=b.presigned_put(key, "audio/webm"))
