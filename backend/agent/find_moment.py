@@ -21,6 +21,7 @@ from typing import Callable, Optional
 
 from pydantic import BaseModel, Field
 
+from backend.agent.hinglish import key, keys  # noqa: F401  (key re-exported for tests)
 from backend.app.models import AskResponse, Flag, FlagLabel, Recipe, Step
 
 log = logging.getLogger(__name__)
@@ -28,20 +29,6 @@ MAX_WORDS = 20
 
 
 # ---------- Hinglish normalisation ----------
-
-def key(token: str) -> str:
-    """Rough phonetic key so Hinglish spelling variants match:
-    doodh/dudh -> dudh, cheeni/chini -> chini, elaichi/ilaichi -> ilaichi, ghee/ghi -> ghi."""
-    t = re.sub(r"[^a-z]", "", token.lower())
-    for a, b in (("sh", "s"), ("ph", "f"), ("z", "j"), ("w", "v"), ("q", "k"), ("e", "i")):
-        t = t.replace(a, b)
-    t = re.sub(r"(.)\1+", r"\1", t)          # aa -> a, ii -> i, oo -> o
-    return t.replace("o", "u") if len(t) > 3 else t   # dudh/dodh; keep short words intact
-
-
-def keys(text: str) -> list[str]:
-    return [k for k in (key(t) for t in text.split()) if k]
-
 
 _STOP = set(keys(
     "kaise kaisa kaisi kab kitna kitni kitne kya kyun hai hain ho hoga hona hua pata chalega chalta "
