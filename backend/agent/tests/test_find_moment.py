@@ -45,7 +45,9 @@ def fake_asker(step_n=3, answer="Jab rang gehra ho aur meethi khushboo aaye, gaj
 
 def check_contract(resp: AskResponse):
     step = next(s for s in RECIPE.steps if s.n == resp.step_n)
-    assert (resp.start, resp.end) == (step.start, step.end)  # clip times always from the recipe
+    # a short clip of the moment (6-12 s), inside the recipe's times, never invented by the model
+    assert 0 < resp.end - resp.start <= 12
+    assert step.start - 1 <= resp.start <= step.end
     assert 0 < len(resp.answer.split()) <= 20
 
 
@@ -154,3 +156,30 @@ def test_prompt_contains_steps_flags_and_labels():
 def test_recipe_without_steps_raises():
     with pytest.raises(ValueError):
         answer_question(Recipe(recipe_id="r", title="t", status="ready"), "Q?", None)
+
+
+# ---------- short clips and said amounts ----------
+
+def test_llm_chunk_gives_short_clip_at_the_moment():
+    from backend.agent.transcript import Chunk
+    chunks = [Chunk(0, 0.0, 9.0, 0, 5, "a"), Chunk(1, 79.0, 86.0, 5, 9, "bas ab doodh daalo")]
+    def asker(system, user):
+        assert "C1 [79.0-86.0] bas ab doodh daalo" in user
+        return AskDraft(step_n=4, chunk=1, answer="Jab gajar naram ho, doodh daalo.")
+    resp, method = answer_question(RECIPE, "Doodh kab daalna hai?", asker, chunks)
+    assert method == "llm" and (resp.start, resp.end) == (78.0, 86.0) and resp.step_n == 4
+
+
+def test_bad_chunk_id_falls_back_to_step_start():
+    resp, _ = answer_question(RECIPE, "Doodh kab daalna hai?",
+                              lambda s, u: AskDraft(step_n=4, chunk=99, answer="Doodh daalo."), chunks=[])
+    step = next(s for s in RECIPE.steps if s.n == 4)
+    assert resp.start == step.start and resp.end == min(step.end, step.start + 12)
+
+
+def test_said_amount_beats_estimate():
+    from backend.app.models import Flag
+    r = RECIPE.model_copy(deep=True)
+    r.flags.append(Flag(phrase="doodh 2 cup", time=80.0, step_n=4, label=FlagLabel.said, value="2 cup"))
+    resp, method = answer_question(r, "Doodh kitna daalna hai?", None)
+    assert method == "amount" and "2 cup" in resp.answer and resp.start == 79.0

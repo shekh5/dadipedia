@@ -103,7 +103,8 @@ def test_full_flow_upload_process_poll_ask(aws, client):
     r = client.post(f"/recipes/{rid}/ask", json={"question": "Kaise pata chalega gajar ready hai?"})
     ans = r.json()
     step3 = recipe["steps"][2]
-    assert ans["step_n"] == 3 and (ans["start"], ans["end"]) == (step3["start"], step3["end"])
+    assert ans["step_n"] == 3 and ans["start"] == step3["start"]
+    assert ans["end"] == min(step3["end"], step3["start"] + 12)  # short clip, not the whole step
 
 
 def test_process_is_idempotent(aws, client):
@@ -180,3 +181,18 @@ def test_mock_mode_unchanged(monkeypatch, client):
     assert client.get("/recipes/r_x").json()["steps"][3]["n"] == 4
     ans = client.post("/recipes/r_x/ask", json={"question": "anything"}).json()
     assert ans["step_n"] == 4
+
+
+def test_voice_question_uses_transcriber(aws, client, monkeypatch):
+    rid = client.post("/recipes", json={"title": "t"}).json()["recipe_id"]
+    client.post(f"/recipes/{rid}/process")
+    heard = []
+
+    def backend_with_voice():
+        b = aws.backend()
+        b.transcribe_question = lambda key: heard.append(key) or "Doodh kab daalna hai?"
+        return b
+
+    monkeypatch.setattr(main, "get_backend", backend_with_voice)
+    r = client.post(f"/recipes/{rid}/ask", json={"audio_key": "questions/q1.webm"})
+    assert r.status_code == 200 and heard == ["questions/q1.webm"] and r.json()["step_n"] == 4
