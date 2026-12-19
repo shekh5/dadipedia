@@ -15,6 +15,8 @@ from typing import Callable, Optional
 
 from pydantic import BaseModel, Field
 
+from backend.agent.amounts import SaidAmount, detect_said_amounts
+from backend.agent.hinglish import keys
 from backend.agent.normalize import normalize_quantity
 from backend.agent.prompts import SYSTEM_PROMPT, build_user_prompt
 from backend.agent.transcript import Chunk, Word, chunk_words, load_transcribe, parse_words
@@ -85,7 +87,8 @@ def build_recipe(
         raise RecipeBuildError("transcript has no words")
     chunks = chunk_words(words)
     hits = detect_vague(words)
-    user_prompt = build_user_prompt(title, cook_note, chunks, hits)
+    said = detect_said_amounts(words)
+    user_prompt = build_user_prompt(title, cook_note, chunks, hits, said)
     drafter = drafter or bedrock_drafter
 
     error: Optional[str] = None
@@ -97,7 +100,7 @@ def build_recipe(
             draft = drafter(SYSTEM_PROMPT, prompt)
             if draft is None:
                 raise RecipeBuildError("model returned no structured output")
-            steps, flags, ask_dadi = assemble(draft, words, chunks, hits, video_duration, cook_note)
+            steps, flags, ask_dadi = assemble(draft, words, chunks, hits, video_duration, cook_note, said)
         except Exception as e:  # validation, repair or model error: retry once with the reason
             error = str(e)[:500]
             continue
@@ -129,10 +132,12 @@ def assemble(
     hits: list[VagueHit],
     video_duration: Optional[float] = None,
     cook_note: Optional[str] = None,
+    said: Optional[list[SaidAmount]] = None,
 ) -> tuple[list[Step], list[Flag], list[str]]:
     steps = _assemble_steps(draft.steps, words, chunks, video_duration)
     flags = _assemble_flags(draft.flags, words, hits, steps, cook_note)
-    ask_dadi = _assemble_ask_dadi(draft.ask_dadi, flags)
+    flags = _add_said_flags(flags, said or [], steps)
+    ask_dadi = _assemble_ask_dadi(draft.ask_dadi, flags, said or [])
     return steps, flags, ask_dadi
 
 
@@ -270,10 +275,32 @@ def _assemble_flags(
     return sorted(flags, key=lambda f: f.time)
 
 
-def _assemble_ask_dadi(questions: list[str], flags: list[Flag]) -> list[str]:
+SAID_NEAR = 5.0  # a model flag this close to a detected clear amount already covers it
+
+
+def _add_said_flags(flags: list[Flag], said: list[SaidAmount], steps: list[Step]) -> list[Flag]:
+    """Amounts Dadi stated clearly become 'said' flags (code, not the model, decides these)."""
+    out = list(flags)
+    for a in said:
+        same = set(keys(a.ingredient))
+        if any(f.label == FlagLabel.said and abs(f.time - a.time) <= SAID_NEAR and same & set(keys(f.phrase))
+               for f in out):
+            continue  # the model already flagged this same ingredient here
+        out.append(Flag(phrase=f"{a.ingredient} {a.value}", time=a.time, step_n=_step_at(steps, a.time),
+                        label=FlagLabel.said, value=a.value, reason=f'Dadi ne bola: "{a.snippet}"'))
+    return sorted(out, key=lambda f: f.time)
+
+
+def _assemble_ask_dadi(questions: list[str], flags: list[Flag], said: Optional[list[SaidAmount]] = None) -> list[str]:
+    # don't ask Dadi about an amount she already said clearly (unless it is also missing somewhere)
+    said_keys = {k for a in (said or []) for k in keys(a.ingredient)}
+    missing_keys = {k for f in flags if f.label == FlagLabel.missing for k in keys(f.phrase)}
+    already_said = said_keys - missing_keys
     out: list[str] = []
     for q in questions:
         q = q.strip()
+        if already_said & set(keys(q)):
+            continue
         if q and q.lower() not in {o.lower() for o in out}:
             out.append(q)
     if not out:  # model gave none: ask about missing amounts

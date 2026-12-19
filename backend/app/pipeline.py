@@ -29,6 +29,7 @@ from typing import Callable, Optional
 
 from backend.agent import find_moment as fm
 from backend.agent.steps import build_recipe
+from backend.agent.transcript import Chunk, chunk_words, parse_words
 from backend.app.models import (
     AskResponse,
     AudioUrlResponse,
@@ -65,6 +66,8 @@ class Backend:
     job_status: Callable[[str], tuple[str, Optional[str]]]
     put_recipe: Callable[[Recipe], None]
     get_recipe: Callable[[str], Optional[Recipe]]
+    # voice question audio (S3 key) -> text; None = voice not available (tests, missing client)
+    transcribe_question: Optional[Callable[[str], str]] = None
 
 
 def real_backend() -> Backend:
@@ -79,6 +82,7 @@ def real_backend() -> Backend:
         job_status=transcribe.job_status,
         put_recipe=dynamo.put_recipe,
         get_recipe=dynamo.get_recipe,
+        transcribe_question=transcribe.transcribe_question,
     )
 
 
@@ -167,11 +171,49 @@ def get_recipe(b: Backend, recipe_id: str) -> Recipe:
     return recipe
 
 
-def ask(b: Backend, recipe_id: str, question: str) -> AskResponse:
+_CHUNK_CACHE: dict[str, list[Chunk]] = {}
+
+
+def _chunks(b: Backend, recipe: Recipe) -> Optional[list[Chunk]]:
+    """Transcript chunks so the asker can point at the exact moment (short clip). Cached per transcript:
+    a transcript never changes, and re-reading S3 on every question would add ~100 ms."""
+    key = recipe.transcript_key
+    if not key:
+        return None
+    if key not in _CHUNK_CACHE:
+        try:
+            _CHUNK_CACHE[key] = chunk_words(parse_words(b.read_json(key)))
+        except Exception:  # clips fall back to the step start; never fail a question over this
+            log.exception("could not load transcript %s", key)
+            return None
+    return _CHUNK_CACHE[key]
+
+
+def _ready(b: Backend, recipe_id: str) -> Recipe:
     recipe = _load(b, recipe_id)
     if recipe.status != Status.ready or not recipe.steps:
         raise NotReady(f"recipe is {recipe.status.value}")
-    return fm.find_moment(recipe, question, asker=ASKER)
+    return recipe
+
+
+def ask(b: Backend, recipe_id: str, question: str) -> AskResponse:
+    recipe = _ready(b, recipe_id)
+    return fm.find_moment(recipe, question, asker=ASKER, chunks=_chunks(b, recipe))
+
+
+class VoiceUnavailable(Exception):
+    pass
+
+
+def ask_audio(b: Backend, recipe_id: str, audio_key: str) -> AskResponse:
+    """Voice question: Transcribe the recorded clip (batch, ~10-30 s), then the same path as typed."""
+    if b.transcribe_question is None:
+        raise VoiceUnavailable("no transcriber configured")
+    _ready(b, recipe_id)  # check before paying for a Transcribe job
+    question = b.transcribe_question(audio_key)
+    if not question:
+        raise ValueError("could not hear a question in the recording")
+    return ask(b, recipe_id, question)
 
 
 def audio_url(b: Backend) -> AudioUrlResponse:

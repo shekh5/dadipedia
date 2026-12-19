@@ -3,8 +3,14 @@
 Three paths, cheapest first:
   1. amount fast path   "Ghee kitna?" + a matching flag -> answer straight from the flag.
                         No LLM call, and the said/estimated/missing label is always respected.
-  2. LLM path           one small structured call: the model picks a step NUMBER and writes
-                        a <=20-word Hinglish answer. Clip times always come from the recipe.
+  2. LLM path           one small structured call: the model picks a step NUMBER (and, when the
+                        transcript is available, the chunk C<n> where Dadi says it) and writes a
+                        <=20-word Hinglish answer. Code turns those IDs into times.
+
+Clip window (6-12 s, the moment, not the whole step):
+  chunk picked  -> 1 s before the chunk, 6-12 s long
+  amount flag   -> 1 s before the flag's time, 10 s long
+  otherwise     -> the first 12 s of the step
   3. keyword fallback   if the LLM is off, slow or wrong: score steps by Hinglish keyword match.
 
 A recipe has at most 6 steps, so the whole recipe fits in the prompt: no retrieval/vector DB
@@ -22,10 +28,15 @@ from typing import Callable, Optional
 from pydantic import BaseModel, Field
 
 from backend.agent.hinglish import key, keys  # noqa: F401  (key re-exported for tests)
+from backend.agent.transcript import Chunk
 from backend.app.models import AskResponse, Flag, FlagLabel, Recipe, Step
 
 log = logging.getLogger(__name__)
 MAX_WORDS = 20
+LEAD_IN = 1.0
+MIN_CLIP = 6.0
+MAX_CLIP = 12.0
+FLAG_CLIP = 10.0
 
 
 # ---------- Hinglish normalisation ----------
@@ -103,9 +114,27 @@ def _step(recipe: Recipe, n: int) -> Step:
     return next(s for s in recipe.steps if s.n == n)
 
 
-def _response(recipe: Recipe, step_n: int, answer: str) -> AskResponse:
-    s = _step(recipe, step_n)
-    return AskResponse(answer=_clip(answer), step_n=s.n, start=s.start, end=s.end)
+def _step_at(recipe: Recipe, t: float) -> int:
+    for s in recipe.steps:
+        if s.start <= t < s.end:
+            return s.n
+    return recipe.steps[-1].n if t >= recipe.steps[-1].end else recipe.steps[0].n
+
+
+def _response(recipe: Recipe, step_n: int, answer: str, at: Optional[float] = None,
+              chunk: Optional[Chunk] = None) -> AskResponse:
+    """Short clip of the moment. Times always come from the recipe/transcript, never from the model."""
+    if chunk is not None:
+        start = max(0.0, chunk.start - LEAD_IN)
+        end = min(start + MAX_CLIP, max(chunk.end, start + MIN_CLIP))
+        step_n = _step_at(recipe, chunk.start)
+    elif at is not None:
+        start = max(0.0, at - LEAD_IN)
+        end = start + FLAG_CLIP
+    else:
+        s = _step(recipe, step_n)
+        start, end = s.start, min(s.end, s.start + MAX_CLIP)
+    return AskResponse(answer=_clip(answer), step_n=step_n, start=round(start, 2), end=round(end, 2))
 
 
 def flag_answer(f: Flag) -> str:
@@ -129,7 +158,9 @@ def amount_flag(recipe: Recipe, question: str) -> Optional[Flag]:
     if "amount" not in _intents(qkeys):
         return None
     content = _content(qkeys)
-    for f in recipe.flags:
+    # what Dadi said beats an estimate, an estimate beats "missing"
+    rank = {FlagLabel.said: 0, FlagLabel.estimated: 1, FlagLabel.missing: 2}
+    for f in sorted(recipe.flags, key=lambda f: (rank[f.label], f.time)):
         if any(_match(q, keys(f.phrase)) for q in content):
             return f
     return None
@@ -139,6 +170,7 @@ def amount_flag(recipe: Recipe, question: str) -> Optional[Flag]:
 
 class AskDraft(BaseModel):
     step_n: int = Field(..., description="Number of the step whose video clip best answers the question")
+    chunk: Optional[int] = Field(None, description="Transcript chunk number C<n> where Dadi says or shows the answer")
     answer: str = Field(..., description="One line, at most 20 words, simple Hinglish (Roman script)")
 
 
@@ -149,10 +181,11 @@ You help someone cook while they watch their Dadi's recipe video. They ask a que
 step whose video clip shows the answer and reply in ONE line of simple Hinglish (Roman script), at most 20 words.
 Use only facts from the recipe below. Never state an amount that is not in the flags; if a flag is
 "missing", say Dadi did not tell the amount. For "kaise pata chalega / ready" questions, use the look_for cues.
+If transcript chunks are given, also set chunk to the C<n> where Dadi says or shows the answer.
 """
 
 
-def build_ask_prompt(recipe: Recipe, question: str) -> str:
+def build_ask_prompt(recipe: Recipe, question: str, chunks: Optional[list[Chunk]] = None) -> str:
     lines = [f"Dish: {recipe.title}", "Steps:"]
     for s in recipe.steps:
         lines.append(f"{s.n}. {s.title} | Dadi: \"{s.dadi_quote}\" | look for: {', '.join(s.look_for) or '-'}")
@@ -161,6 +194,9 @@ def build_ask_prompt(recipe: Recipe, question: str) -> str:
         for f in recipe.flags:
             val = f.value or "-"
             lines.append(f"- step {f.step_n}: '{f.phrase}' {f.label.value} {val}" + (f" ({f.reason})" if f.reason else ""))
+    if chunks:
+        lines.append("Transcript chunks (C<number> [start-end seconds] text):")
+        lines.extend(f"C{c.idx} {c.as_line()}" for c in chunks)
     lines.append(f"\nQuestion: {question}")
     return "\n".join(lines)
 
@@ -188,7 +224,8 @@ def _unlabelled_number(answer: str, recipe: Recipe) -> bool:
 
 # ---------- public API ----------
 
-def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None) -> tuple[AskResponse, str]:
+def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None,
+                    chunks: Optional[list[Chunk]] = None) -> tuple[AskResponse, str]:
     """Returns (response, method) where method is amount | llm | keyword. Used by eval."""
     if not recipe.steps:
         raise ValueError("recipe has no steps")
@@ -196,20 +233,21 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
 
     f = amount_flag(recipe, question)
     if f is not None:
-        return _response(recipe, f.step_n, flag_answer(f)), "amount"
+        return _response(recipe, f.step_n, flag_answer(f), at=f.time), "amount"
 
     ranked = rank_steps(recipe, question)
     best_n = ranked[0][0]
 
     if asker is not None:
         try:
-            draft = asker(ASK_SYSTEM_PROMPT, build_ask_prompt(recipe, question))
+            draft = asker(ASK_SYSTEM_PROMPT, build_ask_prompt(recipe, question, chunks))
             valid = {s.n for s in recipe.steps}
             if draft is not None and draft.step_n in valid:
                 answer = draft.answer.strip()
                 if not answer or _unlabelled_number(answer, recipe):
                     answer = step_answer(_step(recipe, draft.step_n))
-                return _response(recipe, draft.step_n, answer), "llm"
+                chunk = chunks[draft.chunk] if chunks and draft.chunk is not None and 0 <= draft.chunk < len(chunks) else None
+                return _response(recipe, draft.step_n, answer, chunk=chunk), "llm"
             log.warning("asker returned invalid step %s; using keyword fallback", getattr(draft, "step_n", None))
         except Exception:  # cook mode must always answer: fall back, don't retry (latency)
             log.exception("asker failed; using keyword fallback")
@@ -217,8 +255,9 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
     return _response(recipe, best_n, step_answer(_step(recipe, best_n))), "keyword"
 
 
-def find_moment(recipe: Recipe, question: str, asker: Optional[Asker] = bedrock_asker) -> AskResponse:
-    return answer_question(recipe, question, asker)[0]
+def find_moment(recipe: Recipe, question: str, asker: Optional[Asker] = bedrock_asker,
+                chunks: Optional[list[Chunk]] = None) -> AskResponse:
+    return answer_question(recipe, question, asker, chunks)[0]
 
 
 def main(argv: list[str]) -> None:

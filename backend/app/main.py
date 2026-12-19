@@ -114,8 +114,13 @@ def ask(recipe_id: str, body: AskRequest) -> AskResponse:
             end=step.end,
         )
     if not body.question:
-        # voice questions need Transcribe on the clip first (backend/aws/), not wired yet
-        raise HTTPException(501, "Voice questions not wired yet; send {question} as text")
+        # voice: Transcribe the recorded clip (backend/aws/transcribe.py), then the typed path
+        try:
+            return _real(pipeline.ask_audio, get_backend(), recipe_id, body.audio_key)
+        except pipeline.VoiceUnavailable:
+            raise HTTPException(501, "Voice questions not wired yet; send {question} as text")
+        except ValueError as e:
+            raise HTTPException(422, f"{e}; try again or type the question")
     return _real(pipeline.ask, get_backend(), recipe_id, body.question)
 
 
