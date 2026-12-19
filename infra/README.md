@@ -56,12 +56,15 @@ python infra/scripts/bedrock_check.py
 If every model says `Operation not allowed`, the account itself is blocked (Free plan / unverified). Use a fully activated account, or keep `MOCK_MODE=true` for frontend work.
 
 ## 7. Deploy the backend (SAM → Lambda Function URL)
-Needs AWS SAM CLI and Docker (Strands/pydantic need Linux builds). Cost: Lambda free tier covers the demo.
+Needs the AWS SAM CLI (no Docker: the build script downloads Linux wheels). Cost: Lambda free tier covers the demo.
 ```
-sam build -t infra/template.yaml --use-container
-sam deploy --guided --stack-name andaaz-se --region ap-south-1 --capabilities CAPABILITY_IAM --parameter-overrides BucketName=andaaz-se-media-yourteam
+python infra/scripts/build_lambda.py
+sam deploy -t infra/template.yaml --guided --stack-name dadipedia --region ap-south-1 --capabilities CAPABILITY_IAM --parameter-overrides BucketName=<your S3_BUCKET>
 ```
-The `ApiUrl` output goes into `frontend/.env` as `VITE_API_URL`. If the package is too big or Docker is unavailable, run the backend locally (`uvicorn backend.app.main:app`) — scored the same.
+The `ApiUrl` output goes into `frontend/.env` as `VITE_API_URL`.
+Known limit: `POST /recipes/{id}/process` runs Transcribe + the agent as a FastAPI background task, which under Lambda
+finishes inside the same request, so that call takes 1–3 minutes (timeout is 600 s). The frontend should not block on it.
+If the package is too big or the deploy fails, run the backend locally (`uvicorn backend.app.main:app`): scored the same.
 
 ## 8. Frontend on Amplify Hosting
 Cost: build minutes and hosting are within free tier for a demo.

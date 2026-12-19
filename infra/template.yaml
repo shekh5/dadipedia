@@ -1,40 +1,48 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Andaaz Se backend - FastAPI + Strands agent on one Lambda with a Function URL.
+Description: Dadipedia backend - FastAPI (backend/app) + Strands agent on one Lambda with a Function URL.
+
+# Build first:  python infra/scripts/build_lambda.py   (creates infra/build/, no Docker needed)
+# Deploy:       sam deploy -t infra/template.yaml --guided --capabilities CAPABILITY_IAM
 
 Parameters:
   BucketName:
     Type: String
-    Description: Existing media bucket (created by infra/README.md step 2)
+    Description: Existing media bucket (infra/scripts/setup_aws.py)
   TableName:
     Type: String
     Default: andaaz_recipes
   BedrockModelId:
     Type: String
-    Default: global.anthropic.claude-haiku-5-5
-  AllowedOrigins:
+    Default: apac.amazon.nova-pro-v1:0
+  FrontendOrigin:
     Type: String
     Default: http://localhost:5173
-    Description: Comma-separated frontend origins (add the Amplify URL later)
+  TranscribeConfig:
+    Type: String
+    Default: A
+    AllowedValues: [A, B]
 
 Resources:
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../backend/
+      CodeUri: build/
       Handler: lambda_handler.handler
       Runtime: python3.12
       Architectures: [x86_64]
       MemorySize: 1024
-      # Function URLs have no 29 s API Gateway limit; the poll that runs the agent can take ~30-60 s.
-      Timeout: 180
+      # POST /process runs Transcribe + the agent as a FastAPI background task; under Mangum that
+      # finishes inside the same invocation, so allow several minutes. Function URLs have no 29 s limit.
+      Timeout: 600
       Environment:
         Variables:
-          BUCKET: !Ref BucketName
-          TABLE: !Ref TableName
+          S3_BUCKET: !Ref BucketName
+          DDB_TABLE: !Ref TableName
           BEDROCK_MODEL_ID: !Ref BedrockModelId
-          ALLOWED_ORIGINS: !Ref AllowedOrigins
-          TRANSCRIBE_CONFIG: A
+          FRONTEND_ORIGIN: !Ref FrontendOrigin
+          TRANSCRIBE_CONFIG: !Ref TranscribeConfig
+          MOCK_MODE: "false"
       FunctionUrlConfig:
         AuthType: NONE   # demo only; CORS is handled by FastAPI, not here, to avoid duplicate headers
       Policies:
@@ -54,10 +62,9 @@ Resources:
                 - bedrock:InvokeModel
                 - bedrock:InvokeModelWithResponseStream
                 - bedrock:GetInferenceProfile
-                - aws-marketplace:ViewSubscriptions
               Resource: "*"
 
 Outputs:
   ApiUrl:
-    Description: Put this in frontend/.env as VITE_API_URL (without the trailing slash)
+    Description: Frontend VITE_API_URL (drop the trailing slash)
     Value: !GetAtt ApiFunctionUrl.FunctionUrl
