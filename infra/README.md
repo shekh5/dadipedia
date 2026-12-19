@@ -1,7 +1,7 @@
-# infra: AWS setup for Andaaz Se
+# infra: AWS setup for Dadipedia
 
 Region: **ap-south-1**. Every command below works in PowerShell and Git Bash. Run from the repo root.
-Pick one bucket name for the team, for example `andaaz-se-media-<yourteam>` (the IAM policy allows `andaaz-se-media-*`), and put it in `.env` as `S3_BUCKET` (table: `DDB_TABLE`).
+Pick one bucket name for the team, for example `dadipedia-media-<yourteam>` (the IAM policy allows `dadipedia-*`), and put it in `.env` as `S3_BUCKET` (table: `DDB_TABLE`).
 
 ## 1. IAM (once)
 Create a customer-managed policy from `infra/iam-policy.json` and attach it to each member's IAM user (console: IAM → Policies → Create → JSON).
@@ -13,12 +13,12 @@ Cost: free.
 ## 2a. S3 bucket: private, CORS, lifecycle
 Cost: ~$0.03/month for a few videos; requests cost fractions of a cent.
 ```
-aws s3api create-bucket --bucket andaaz-se-media-yourteam --region ap-south-1 --create-bucket-configuration LocationConstraint=ap-south-1
-aws s3api put-public-access-block --bucket andaaz-se-media-yourteam --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-aws s3api put-bucket-cors --bucket andaaz-se-media-yourteam --cors-configuration file://infra/cors.json
-aws s3api put-bucket-lifecycle-configuration --bucket andaaz-se-media-yourteam --lifecycle-configuration file://infra/lifecycle.json
+aws s3api create-bucket --bucket dadipedia-media-yourteam --region ap-south-1 --create-bucket-configuration LocationConstraint=ap-south-1
+aws s3api put-public-access-block --bucket dadipedia-media-yourteam --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-cors --bucket dadipedia-media-yourteam --cors-configuration file://infra/cors.json
+aws s3api put-bucket-lifecycle-configuration --bucket dadipedia-media-yourteam --lifecycle-configuration file://infra/lifecycle.json
 ```
-Check: `aws s3api get-bucket-cors --bucket andaaz-se-media-yourteam`.
+Check: `aws s3api get-bucket-cors --bucket dadipedia-media-yourteam`.
 When the frontend gets an Amplify URL, add it to `AllowedOrigins` in `cors.json` and run `put-bucket-cors` again.
 
 ## 3. DynamoDB table (on-demand)
@@ -37,7 +37,7 @@ python -m backend.aws.transcribe vocab-status
 ## 5. Pick the better Transcribe config
 Upload a test video, then run both configs and compare:
 ```
-aws s3 cp dadi.mp4 s3://andaaz-se-media-yourteam/videos/test_gajar.mp4
+aws s3 cp dadi.mp4 s3://dadipedia-media-yourteam/videos/test_gajar.mp4
 python -m backend.aws.transcribe run videos/test_gajar.mp4 A
 python -m backend.aws.transcribe run videos/test_gajar.mp4 B
 # each run prints its transcripts/... key; compare them:
