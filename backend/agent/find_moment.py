@@ -1,0 +1,249 @@
+"""Cook-mode question -> {answer, step_n, start, end}.
+
+Three paths, cheapest first:
+  1. amount fast path   "Ghee kitna?" + a matching flag -> answer straight from the flag.
+                        No LLM call, and the said/estimated/missing label is always respected.
+  2. LLM path           one small structured call: the model picks a step NUMBER and writes
+                        a <=20-word Hinglish answer. Clip times always come from the recipe.
+  3. keyword fallback   if the LLM is off, slow or wrong: score steps by Hinglish keyword match.
+
+A recipe has at most 6 steps, so the whole recipe fits in the prompt: no retrieval/vector DB
+needed at this size.
+
+    python -m backend.agent.find_moment "Kaise pata chalega gajar ready hai?"
+"""
+from __future__ import annotations
+
+import logging
+import re
+import sys
+from typing import Callable, Optional
+
+from pydantic import BaseModel, Field
+
+from backend.app.models import AskResponse, Flag, FlagLabel, Recipe, Step
+
+log = logging.getLogger(__name__)
+MAX_WORDS = 20
+
+
+# ---------- Hinglish normalisation ----------
+
+def key(token: str) -> str:
+    """Rough phonetic key so Hinglish spelling variants match:
+    doodh/dudh -> dudh, cheeni/chini -> chini, elaichi/ilaichi -> ilaichi, ghee/ghi -> ghi."""
+    t = re.sub(r"[^a-z]", "", token.lower())
+    for a, b in (("sh", "s"), ("ph", "f"), ("z", "j"), ("w", "v"), ("q", "k"), ("e", "i")):
+        t = t.replace(a, b)
+    t = re.sub(r"(.)\1+", r"\1", t)          # aa -> a, ii -> i, oo -> o
+    return t.replace("o", "u") if len(t) > 3 else t   # dudh/dodh; keep short words intact
+
+
+def keys(text: str) -> list[str]:
+    return [k for k in (key(t) for t in text.split()) if k]
+
+
+_STOP = set(keys(
+    "kaise kaisa kaisi kab kitna kitni kitne kya kyun hai hain ho hoga hona hua pata chalega chalta "
+    "daalna daalni daalne daalun daalo dalna karna karni karne karun karo kare mein me ka ki ke ko se "
+    "aur ya ab abhi toh to na nahi chahiye dadi ji kitni ready der"
+))
+_AMOUNT = set(keys("kitna kitni kitne"))
+_DONE = set(keys("ready pata pehchan pehchane hua done"))
+_DURATION = set(keys("der minute minat time samay"))
+_COOK_VERBS = set(keys("bhuno bhuna bhunna pakao pakana garam ubaalo ubalo sekna seko talo"))
+
+
+def _match(q: str, field_keys: list[str]) -> bool:
+    """Exact key match, or a shared 4-letter prefix (bhunni ~ bhuno)."""
+    return any(q == f or (len(q) >= 4 and len(f) >= 4 and q[:4] == f[:4]) for f in field_keys)
+
+
+def _intents(qkeys: list[str]) -> set[str]:
+    out = set()
+    if _AMOUNT & set(qkeys):
+        out.add("amount")
+    if _DONE & set(qkeys):
+        out.add("done")
+    if _DURATION & set(qkeys):
+        out.add("duration")
+    return out
+
+
+def _content(qkeys: list[str]) -> list[str]:
+    return [k for k in qkeys if k not in _STOP]
+
+
+# ---------- path 3: keyword ranking ----------
+
+def rank_steps(recipe: Recipe, question: str) -> list[tuple[int, float]]:
+    """Score each step: sum of field weights where a question keyword appears."""
+    qkeys = keys(question)
+    content, intents = _content(qkeys), _intents(qkeys)
+    flags_by_step: dict[int, list[str]] = {}
+    for f in recipe.flags:
+        flags_by_step.setdefault(f.step_n, []).extend(keys(f.phrase))
+
+    w_look = 4 if "done" in intents else 2
+    w_flag = 4 if "amount" in intents else 1
+    w_quote = 1 if "done" in intents else 2
+
+    scored = []
+    for s in recipe.steps:
+        fields = [
+            (3, keys(s.title)),
+            (w_quote, keys(s.dadi_quote)),
+            (w_look, [k for cue in s.look_for for k in keys(cue)]),
+            (w_flag, flags_by_step.get(s.n, [])),
+        ]
+        score = sum(w for q in content for w, fk in fields if _match(q, fk))
+        title_keys = keys(s.title)
+        if intents & {"done", "duration"} and score and any(k in _COOK_VERBS for k in title_keys):
+            score += 2  # "is X ready / how long" is about the step where X is cooked, not prepped
+        scored.append((s.n, float(score)))
+    # highest score first; ties -> earlier step
+    return sorted(scored, key=lambda x: (-x[1], x[0]))
+
+
+# ---------- answers ----------
+
+def _clip(text: str, n: int = MAX_WORDS) -> str:
+    words = text.split()
+    return " ".join(words[:n]) if len(words) > n else text.strip()
+
+
+def _step(recipe: Recipe, n: int) -> Step:
+    return next(s for s in recipe.steps if s.n == n)
+
+
+def _response(recipe: Recipe, step_n: int, answer: str) -> AskResponse:
+    s = _step(recipe, step_n)
+    return AskResponse(answer=_clip(answer), step_n=s.n, start=s.start, end=s.end)
+
+
+def flag_answer(f: Flag) -> str:
+    if f.label == FlagLabel.said:
+        return f"Dadi ne bataya: {f.value}."
+    if f.label == FlagLabel.estimated:
+        return _clip(f"Andaaz se {f.value}, kyunki {f.reason}. Clip dekho.")
+    return "Dadi ne amount nahi bataya. Clip mein dekho kitna daala, ya Dadi se poocho."
+
+
+def step_answer(s: Step) -> str:
+    if s.look_for:
+        return f"{s.title}. Dhyan do: {', '.join(s.look_for[:2])}."
+    return f"{s.title}. Clip dekho."
+
+
+# ---------- path 1: amount fast path ----------
+
+def amount_flag(recipe: Recipe, question: str) -> Optional[Flag]:
+    qkeys = keys(question)
+    if "amount" not in _intents(qkeys):
+        return None
+    content = _content(qkeys)
+    for f in recipe.flags:
+        if any(_match(q, keys(f.phrase)) for q in content):
+            return f
+    return None
+
+
+# ---------- path 2: LLM ----------
+
+class AskDraft(BaseModel):
+    step_n: int = Field(..., description="Number of the step whose video clip best answers the question")
+    answer: str = Field(..., description="One line, at most 20 words, simple Hinglish (Roman script)")
+
+
+Asker = Callable[[str, str], AskDraft]  # (system_prompt, user_prompt) -> draft
+
+ASK_SYSTEM_PROMPT = """\
+You help someone cook while they watch their Dadi's recipe video. They ask a question; you pick the
+step whose video clip shows the answer and reply in ONE line of simple Hinglish (Roman script), at most 20 words.
+Use only facts from the recipe below. Never state an amount that is not in the flags; if a flag is
+"missing", say Dadi did not tell the amount. For "kaise pata chalega / ready" questions, use the look_for cues.
+"""
+
+
+def build_ask_prompt(recipe: Recipe, question: str) -> str:
+    lines = [f"Dish: {recipe.title}", "Steps:"]
+    for s in recipe.steps:
+        lines.append(f"{s.n}. {s.title} | Dadi: \"{s.dadi_quote}\" | look for: {', '.join(s.look_for) or '-'}")
+    if recipe.flags:
+        lines.append("Amount flags:")
+        for f in recipe.flags:
+            val = f.value or "-"
+            lines.append(f"- step {f.step_n}: '{f.phrase}' {f.label.value} {val}" + (f" ({f.reason})" if f.reason else ""))
+    lines.append(f"\nQuestion: {question}")
+    return "\n".join(lines)
+
+
+def bedrock_asker(system_prompt: str, user_prompt: str) -> AskDraft:
+    from strands import Agent  # lazy: tests and mock mode don't need AWS
+
+    from backend.agent.config import get_model
+
+    agent = Agent(model=get_model(temperature=0.0), system_prompt=system_prompt, callback_handler=None)
+    return agent(user_prompt, structured_output_model=AskDraft).structured_output
+
+
+def _unlabelled_number(answer: str, recipe: Recipe) -> bool:
+    """True if the answer contains a number we can't trace to a flag value or step text."""
+    nums = re.findall(r"\d+(?:\.\d+)?", answer)
+    if not nums:
+        return False
+    allowed = " ".join(
+        [f.value or "" for f in recipe.flags if f.label != FlagLabel.missing]
+        + [s.title + " " + s.dadi_quote + " " + " ".join(s.look_for) for s in recipe.steps]
+    )
+    return any(n not in allowed for n in nums)
+
+
+# ---------- public API ----------
+
+def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None) -> tuple[AskResponse, str]:
+    """Returns (response, method) where method is amount | llm | keyword. Used by eval."""
+    if not recipe.steps:
+        raise ValueError("recipe has no steps")
+    question = question.strip()
+
+    f = amount_flag(recipe, question)
+    if f is not None:
+        return _response(recipe, f.step_n, flag_answer(f)), "amount"
+
+    ranked = rank_steps(recipe, question)
+    best_n = ranked[0][0]
+
+    if asker is not None:
+        try:
+            draft = asker(ASK_SYSTEM_PROMPT, build_ask_prompt(recipe, question))
+            valid = {s.n for s in recipe.steps}
+            if draft is not None and draft.step_n in valid:
+                answer = draft.answer.strip()
+                if not answer or _unlabelled_number(answer, recipe):
+                    answer = step_answer(_step(recipe, draft.step_n))
+                return _response(recipe, draft.step_n, answer), "llm"
+            log.warning("asker returned invalid step %s; using keyword fallback", getattr(draft, "step_n", None))
+        except Exception:  # cook mode must always answer: fall back, don't retry (latency)
+            log.exception("asker failed; using keyword fallback")
+
+    return _response(recipe, best_n, step_answer(_step(recipe, best_n))), "keyword"
+
+
+def find_moment(recipe: Recipe, question: str, asker: Optional[Asker] = bedrock_asker) -> AskResponse:
+    return answer_question(recipe, question, asker)[0]
+
+
+def main(argv: list[str]) -> None:
+    import json
+    from pathlib import Path
+
+    question = " ".join(argv[1:]) or "Kaise pata chalega gajar ready hai?"
+    demo = Path(__file__).resolve().parents[2] / "samples" / "recipe_demo.json"
+    recipe = Recipe.model_validate(json.loads(demo.read_text(encoding="utf-8")))
+    resp, method = answer_question(recipe, question, bedrock_asker)
+    print(method, resp.model_dump_json())
+
+
+if __name__ == "__main__":
+    main(sys.argv)
