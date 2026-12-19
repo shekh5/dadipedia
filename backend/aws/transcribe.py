@@ -20,9 +20,10 @@ from backend.aws.config import REGION, TRANSCRIBE_CONFIG, VOCAB_NAME
 _tx = boto3.client("transcribe", region_name=REGION)
 
 # Devanagari, because hi-IN output is written in Devanagari script.
+# No nukta (़): Transcribe's hi-IN vocabulary charset rejects it, so कढ़ाई is written कढाई.
 VOCAB_PHRASES = [
     "गाजर", "खोया", "मावा", "भूनो", "कटोरी", "इलायची",
-    "घी", "कढ़ाई", "मुट्ठी", "चुटकी", "चीनी", "दूध",
+    "घी", "कढाई", "मुट्ठी", "चुटकी", "चीनी", "दूध",
 ]
 
 TRANSCRIPT_PREFIX = "transcripts/"
