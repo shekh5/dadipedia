@@ -1,0 +1,28 @@
+{
+  "recipe_id": "r_mock_01",
+  "title": "Dadi's Gajar ka Halwa",
+  "status": "ready",
+  "agent_source": "mock",
+  "video_key": "videos/r_mock_01.mp4",
+  "transcript_key": "transcripts/r_mock_01.json",
+  "cook_note": "meri chhoti steel ki katori ≈ 150 ml",
+  "steps": [
+    {"n": 1, "title": "Gajar dho ke kaddukas karo", "start": 0, "end": 28.5, "dadi_quote": "lal wali gajar lo, mote wale kaddukas se", "look_for": ["lambe lacche"]},
+    {"n": 2, "title": "Kadhai mein ghee garam karo", "start": 28.5, "end": 52, "dadi_quote": "itna ghee daalo, thoda sa", "look_for": ["ghee pighal jaye"]},
+    {"n": 3, "title": "Gajar ko ghee mein bhuno", "start": 52, "end": 95, "dadi_quote": "jab tak khushboo na aaye tab tak bhuno", "look_for": ["rang gehra", "meethi khushboo"]},
+    {"n": 4, "title": "Doodh daal ke pakao", "start": 95, "end": 140, "dadi_quote": "bas, ab doodh daalo, poora sukhne do", "look_for": ["doodh sukh jaye", "kinare chhode"]},
+    {"n": 5, "title": "Cheeni, khoya aur elaichi", "start": 140, "end": 175, "dadi_quote": "ek katori cheeni, chutki bhar elaichi", "look_for": ["ghee alag dikhe"]}
+  ],
+  "flags": [
+    {"phrase": "itna ghee", "time": 33.2, "step_n": 2, "label": "missing", "value": "", "reason": "Dadi showed it with her hand, no amount said"},
+    {"phrase": "jab tak khushboo na aaye", "time": 61.0, "step_n": 3, "label": "missing", "value": "", "reason": "doneness cue only, no time"},
+    {"phrase": "do litre doodh", "time": 101.2, "step_n": 4, "label": "said", "value": "2 litre", "reason": "Dadi said it clearly"},
+    {"phrase": "ek katori cheeni", "time": 143.5, "step_n": 5, "label": "estimated", "value": "~150 ml", "reason": "cook note: meri chhoti steel ki katori ≈ 150 ml"},
+    {"phrase": "chutki bhar elaichi", "time": 150.0, "step_n": 5, "label": "estimated", "value": "~1/8 tsp", "reason": "default size of 1 chutki"}
+  ],
+  "ask_dadi": [
+    "Dadi, ghee kitna daalna hai, do chammach ya zyada?",
+    "Gajar ko kitni der bhunna hai, 10 minute?",
+    "Khoya kitna daalti ho, 1 kilo gajar ke liye?"
+  ]
+}
