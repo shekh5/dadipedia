@@ -16,7 +16,9 @@ class Greeting(BaseModel):
 def main() -> None:
     agent = Agent(model=get_model())
     print("Plain call:", agent("Ek word mein namaste bolo."))
-    result = agent.structured_output(Greeting, "Give 'good morning' in Hindi (Roman script) and English.")
+    result = agent(
+        "Give 'good morning' in Hindi (Roman script) and English.", structured_output_model=Greeting
+    ).structured_output
     print("Structured output:", result.model_dump())
 
 
