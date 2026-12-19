@@ -1,0 +1,156 @@
+"""Tests for find_moment with the demo recipe and a fake LLM (no AWS)."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from backend.agent.find_moment import (
+    AskDraft,
+    answer_question,
+    build_ask_prompt,
+    find_moment,
+    key,
+)
+from backend.app.models import AskResponse, FlagLabel, Recipe
+
+ROOT = Path(__file__).resolve().parents[3]
+RECIPE = Recipe.model_validate(json.loads((ROOT / "samples" / "recipe_demo.json").read_text(encoding="utf-8")))
+
+
+def load_questions():
+    rows = []
+    for line in (ROOT / "samples" / "test_questions.md").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"\|\s*(\d+)\s*\|\s*(.+?)\s*\|\s*(\d+)\s*\|", line)
+        if m:
+            rows.append((m.group(2), int(m.group(3))))
+    return rows
+
+
+QUESTIONS = load_questions()
+
+
+def fake_asker(step_n=3, answer="Jab rang gehra ho aur meethi khushboo aaye, gajar ready hai.", exc=None):
+    calls = []
+
+    def asker(system, user):
+        calls.append(user)
+        if exc:
+            raise exc
+        return AskDraft(step_n=step_n, answer=answer)
+
+    asker.calls = calls
+    return asker
+
+
+def check_contract(resp: AskResponse):
+    step = next(s for s in RECIPE.steps if s.n == resp.step_n)
+    assert (resp.start, resp.end) == (step.start, step.end)  # clip times always from the recipe
+    assert 0 < len(resp.answer.split()) <= 20
+
+
+# ---------- normalisation ----------
+
+@pytest.mark.parametrize("a,b", [("doodh", "dudh"), ("cheeni", "chini"), ("Elaichi", "ilaichi"),
+                                 ("ghee", "ghi"), ("Gaajar", "gajar"), ("kaddukash", "kaddukas")])
+def test_spelling_variants_share_a_key(a, b):
+    assert key(a) == key(b)
+
+
+# ---------- no-LLM paths on the demo questions ----------
+
+def test_no_llm_accuracy_on_demo_questions():
+    """Amount fast path + keyword fallback, no model. Baseline the LLM must beat."""
+    assert len(QUESTIONS) == 10
+    hits = 0
+    for q, expected in QUESTIONS:
+        resp, _ = answer_question(RECIPE, q, asker=None)
+        check_contract(resp)
+        hits += resp.step_n == expected
+    assert hits >= 9, f"keyword baseline dropped to {hits}/10"
+
+
+@pytest.mark.parametrize("q,step_n", [
+    ("Kaise pata chalega gajar ready hai?", 3),   # the demo wow question
+    ("Doodh kab daalna hai?", 4),
+    ("Gajar kaisi kaddukas karni hai?", 1),
+])
+def test_scripted_demo_questions_without_llm(q, step_n):
+    resp, method = answer_question(RECIPE, q, asker=None)
+    assert (resp.step_n, method) == (step_n, "keyword")
+
+
+# ---------- amount fast path ----------
+
+def test_amount_question_answers_from_flag_without_llm():
+    asker = fake_asker()
+    resp, method = answer_question(RECIPE, "Doodh kitna daalna hai?", asker)
+    assert method == "amount" and asker.calls == []          # no model call
+    assert resp.step_n == 4 and "~1 litre" in resp.answer and "Andaaz" in resp.answer
+    check_contract(resp)
+
+
+def test_missing_amount_is_never_invented():
+    resp, method = answer_question(RECIPE, "Cheeni kitni daalni hai?", fake_asker())
+    assert method == "amount" and resp.step_n == 5
+    assert "nahi bataya" in resp.answer and not re.search(r"\d", resp.answer)
+
+
+def test_said_flag_answer():
+    r = RECIPE.model_copy(deep=True)
+    r.flags[0].label, r.flags[0].value, r.flags[0].reason = FlagLabel.said, "2 chammach", None
+    resp, _ = answer_question(r, "Ghee kitna?", None)
+    assert resp.answer == "Dadi ne bataya: 2 chammach."
+
+
+# ---------- LLM path ----------
+
+def test_llm_path_uses_model_step_and_answer_but_recipe_times():
+    asker = fake_asker(step_n=5, answer="Jab ghee alag dikhe, halwa ready hai.")
+    resp, method = answer_question(RECIPE, "Halwa ready kaise pata chalega?", asker)
+    assert method == "llm" and resp.step_n == 5 and resp.answer.startswith("Jab ghee")
+    check_contract(resp)
+    assert "Question: Halwa ready kaise pata chalega?" in asker.calls[0]
+
+
+def test_llm_invalid_step_falls_back_to_keywords():
+    resp, method = answer_question(RECIPE, "Doodh kab daalna hai?", fake_asker(step_n=42))
+    assert (resp.step_n, method) == (4, "keyword")
+
+
+def test_llm_error_falls_back_to_keywords():
+    resp, method = answer_question(RECIPE, "Khoya kab daalun?", fake_asker(exc=TimeoutError("slow")))
+    assert (resp.step_n, method) == (5, "keyword")
+
+
+def test_llm_long_answer_is_cut_to_20_words():
+    resp, _ = answer_question(RECIPE, "Khoya kab daalun?", fake_asker(step_n=5, answer="bahut " * 40))
+    assert len(resp.answer.split()) == 20
+
+
+def test_llm_number_not_in_recipe_is_replaced():
+    resp, _ = answer_question(RECIPE, "Halwa kab ready?", fake_asker(step_n=5, answer="Bas 2 cup cheeni daalo."))
+    assert "2 cup" not in resp.answer
+    assert resp.answer.startswith("Cheeni aur khoya milao")
+
+
+def test_llm_number_from_flag_is_kept():
+    resp, _ = answer_question(RECIPE, "Halwa mein kya daalun?", fake_asker(step_n=6, answer="4-5 elaichi kut ke daalo."))
+    assert resp.answer == "4-5 elaichi kut ke daalo."
+
+
+def test_find_moment_returns_contract_shape():
+    resp = find_moment(RECIPE, "Doodh kab daalna hai?", asker=fake_asker(step_n=4, answer="Gajar naram ho jaaye tab."))
+    assert isinstance(resp, AskResponse) and resp.step_n == 4
+
+
+def test_prompt_contains_steps_flags_and_labels():
+    p = build_ask_prompt(RECIPE, "Q?")
+    assert "3. Gajar ko ghee mein bhuno" in p
+    assert "'cheeni thodi' missing -" in p
+    assert "'itna doodh' estimated ~1 litre" in p
+
+
+def test_recipe_without_steps_raises():
+    with pytest.raises(ValueError):
+        answer_question(Recipe(recipe_id="r", title="t", status="ready"), "Q?", None)
