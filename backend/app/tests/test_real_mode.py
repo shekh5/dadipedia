@@ -166,7 +166,11 @@ def test_audio_url(aws, client):
 
 
 def test_real_mode_without_aws_clients_is_501(monkeypatch, client):
-    monkeypatch.setattr(main, "MOCK_MODE", False)  # real get_backend: backend/aws/ is still empty
+    monkeypatch.setattr(main, "MOCK_MODE", False)
+    # backend/aws/ now exists; simulate a missing client so this never calls real AWS
+    def missing():
+        raise ImportError("backend/aws client not importable")
+    monkeypatch.setattr(pipeline, "real_backend", missing)
     r = client.post("/recipes", json={"title": "t"})
     assert r.status_code == 501 and "backend/aws" in r.json()["detail"]
 
