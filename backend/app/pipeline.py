@@ -56,6 +56,7 @@ TRANSLATOR: Optional[tr.Translator] = None  # None = Bedrock
 # On Lambda (infra/lambda_handler.py) this is an async self-invoke, because a background task would
 # keep the /process HTTP response open until the whole pipeline finished.
 ASYNC_RUNNER: Optional[Callable[[str, str], None]] = None
+MAX_QUESTION_WORDS = 14  # longer "questions" are background talk, kept out of Ask Dadi
 MAX_ASK_DADI = 8  # model gives <= 3; questions the video couldn't answer are added on top
 
 
@@ -244,6 +245,8 @@ def _add_ask_dadi(b: Backend, recipe: Recipe, question: str) -> None:
     q = question.strip()
     if not q or q.lower() in {x.lower() for x in recipe.ask_dadi} or len(recipe.ask_dadi) >= MAX_ASK_DADI:
         return
+    if len(q.split()) > MAX_QUESTION_WORDS:
+        return  # a kitchen question is short; a long one is room chatter the mic picked up, not for Dadi
     recipe.ask_dadi.append(q)
     try:
         b.put_recipe(recipe)
