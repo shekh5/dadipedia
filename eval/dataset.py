@@ -94,8 +94,9 @@ def digest(path: Path):
 
 
 def load(path: Path):
-    data = Dataset.model_validate_json(path.read_bytes())
-    paths = {"dataset": path, "recipe": path.parent / data.recipe, "transcript": path.parent / data.transcript}
+    dataset_bytes = path.read_bytes()
+    data = Dataset.model_validate_json(dataset_bytes)
+    paths = {"recipe": path.parent / data.recipe, "transcript": path.parent / data.transcript}
     if data.video:
         paths["video"] = path.parent / data.video
     recipe = Recipe.model_validate_json(paths["recipe"].read_bytes())
@@ -113,4 +114,8 @@ def load(path: Path):
         Span(start=chunk.start, end=chunk.end)
     if data.duration and any(c.end > data.duration for c in chunks):
         raise ValueError("transcript exceeds duration")
-    return data, recipe, chunks, {name: digest(p) for name, p in paths.items()}
+    # Git can check the same tracked annotations out with CRLF on Windows.
+    # Preserve the original LF-based cache identity while hashing other inputs verbatim.
+    hashes = {"dataset": hashlib.sha256(dataset_bytes.replace(b"\r\n", b"\n")).hexdigest(),
+              **{name: digest(p) for name, p in paths.items()}}
+    return data, recipe, chunks, hashes

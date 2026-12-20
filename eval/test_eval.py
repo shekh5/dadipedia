@@ -22,6 +22,21 @@ def test_original_questions_and_evidence():
             assert any(c.start <= case.evidence.start < case.evidence.end <= c.end for c in chunks)
 
 
+def test_dataset_hash_survives_windows_checkout(tmp_path):
+    original = json.loads(DEMO.read_bytes())
+    for field in ("recipe", "transcript"):
+        original[field] = str((DEMO.parent / original[field]).resolve())
+    path = tmp_path / "dataset.json"
+    lf = json.dumps(original, indent=2).encode()
+    path.write_bytes(lf)
+    old = load(path)[3]
+    path.write_bytes(lf.replace(b"\n", b"\r\n"))
+    assert load(path)[3] == old
+    original["cases"][0]["question"] += "?"
+    path.write_bytes(json.dumps(original, indent=2).encode())
+    assert load(path)[3]["dataset"] != old["dataset"]
+
+
 @pytest.mark.parametrize("change", [
     {"version": 2}, {"cases": []}, {"duration": 1}, {"source": "human"},
     {"reference_steps": [{"start": 1, "end": 1}]},
