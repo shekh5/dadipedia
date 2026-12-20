@@ -388,3 +388,7 @@ input[type=checkbox] { display: inline-block; width: 20px; height: 20px; min-hei
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- voice ask ---------- */
+.askbox.hearing { background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; border: 2px solid transparent; }
+.askbox .mic.on { background: var(--chili); border-color: var(--chili); color: #fff; animation: ping 1.4s infinite; }
