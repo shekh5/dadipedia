@@ -2,6 +2,8 @@
 
 ## System
 
+![Dadipedia AWS architecture](architecture.svg)
+
 ```mermaid
 flowchart LR
     subgraph Client
