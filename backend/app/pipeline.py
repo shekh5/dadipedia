@@ -27,7 +27,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from backend.agent import dadi_answer as da
 from backend.agent import find_moment as fm
+from backend.agent import translate as tr
 from backend.agent.steps import build_recipe
 from backend.agent.transcript import Chunk, chunk_words, parse_words
 from backend.app.models import (
@@ -47,6 +49,9 @@ TRANSCRIBE_TIMEOUT = 15 * 60  # a 5-minute video usually transcribes in 1-3 minu
 # Overridable in tests (None = real Bedrock through Strands)
 DRAFTER = None
 ASKER: Optional[fm.Asker] = fm.bedrock_asker
+EXTRACTOR: Optional[da.Extractor] = da.bedrock_extractor
+TRANSLATOR: Optional[tr.Translator] = None  # None = Bedrock
+MAX_ASK_DADI = 8  # model gives <= 3; questions the video couldn't answer are added on top
 
 
 class NotFound(Exception):
@@ -198,7 +203,52 @@ def _ready(b: Backend, recipe_id: str) -> Recipe:
 
 def ask(b: Backend, recipe_id: str, question: str) -> AskResponse:
     recipe = _ready(b, recipe_id)
-    return fm.find_moment(recipe, question, asker=ASKER, chunks=_chunks(b, recipe))
+    resp = fm.find_moment(recipe, question, asker=ASKER, chunks=_chunks(b, recipe))
+    if not resp.grounded:
+        _add_ask_dadi(b, recipe, question)
+    return resp
+
+
+def _add_ask_dadi(b: Backend, recipe: Recipe, question: str) -> None:
+    """The video didn't answer it, so Dadi should: the question joins the Ask-Dadi list."""
+    q = question.strip()
+    if not q or q.lower() in {x.lower() for x in recipe.ask_dadi} or len(recipe.ask_dadi) >= MAX_ASK_DADI:
+        return
+    recipe.ask_dadi.append(q)
+    try:
+        b.put_recipe(recipe)
+    except Exception:  # the answer matters more than the list; never fail the question over it
+        log.exception("could not save ask_dadi for %s", recipe.recipe_id)
+
+
+def dadi_answer(b: Backend, recipe_id: str, question: str, text: Optional[str] = None,
+                audio_key: Optional[str] = None) -> Recipe:
+    """Dadi answers an Ask-Dadi question (typed or recorded): flags become 'said', list shrinks."""
+    recipe = _ready(b, recipe_id)
+    if not text and audio_key:
+        if b.transcribe_question is None:
+            raise VoiceUnavailable("no transcriber configured")
+        text = b.transcribe_question(audio_key)
+    if not text or not text.strip():
+        raise ValueError("could not hear an answer in the recording")
+    da.apply_dadi_answer(recipe, question, text, extractor=EXTRACTOR)
+    b.put_recipe(recipe)
+    _TRANSLATIONS.pop(recipe_id, None)  # cached translations are stale now
+    return get_recipe(b, recipe_id)
+
+
+_TRANSLATIONS: dict[str, dict[str, Recipe]] = {}
+
+
+def translate(b: Backend, recipe_id: str, lang: str) -> Recipe:
+    recipe = _ready(b, recipe_id)
+    cache = _TRANSLATIONS.setdefault(recipe_id, {})
+    if lang not in cache:
+        cache[lang] = tr.translate_recipe(recipe, lang, TRANSLATOR)
+    out = cache[lang].model_copy(deep=True)
+    if out.video_key:
+        out.video_url = b.presigned_get(out.video_key)
+    return out
 
 
 class VoiceUnavailable(Exception):

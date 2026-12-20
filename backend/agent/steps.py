@@ -19,6 +19,7 @@ from backend.agent.amounts import SaidAmount, detect_said_amounts
 from backend.agent.hinglish import keys
 from backend.agent.normalize import normalize_quantity
 from backend.agent.prompts import SYSTEM_PROMPT, build_user_prompt
+from backend.agent.timers import SaidDuration, detect_said_durations, step_timer
 from backend.agent.transcript import Chunk, Word, chunk_words, load_transcribe, parse_words
 from backend.agent.vague import VagueHit, detect_vague
 from backend.app.models import Flag, FlagLabel, Recipe, Status, Step
@@ -36,6 +37,9 @@ class DraftStep(BaseModel):
     title: str = Field(..., description="Short Hinglish instruction, max 8 words")
     dadi_quote: str = Field("", description="Cook's own words for this step, max 15 words")
     look_for: list[str] = Field(default_factory=list, description="1-3 sensory done-cues")
+    timer_low: Optional[int] = Field(None, description="'Cook until' steps only: estimated minutes, lower end")
+    timer_high: Optional[int] = Field(None, description="Estimated minutes, upper end")
+    timer_reason: Optional[str] = Field(None, description="Why this many minutes; required with a timer")
 
 
 class DraftFlag(BaseModel):
@@ -88,6 +92,7 @@ def build_recipe(
     chunks = chunk_words(words)
     hits = detect_vague(words)
     said = detect_said_amounts(words)
+    durations = detect_said_durations(words)
     user_prompt = build_user_prompt(title, cook_note, chunks, hits, said)
     drafter = drafter or bedrock_drafter
 
@@ -100,7 +105,7 @@ def build_recipe(
             draft = drafter(SYSTEM_PROMPT, prompt)
             if draft is None:
                 raise RecipeBuildError("model returned no structured output")
-            steps, flags, ask_dadi = assemble(draft, words, chunks, hits, video_duration, cook_note, said)
+            steps, flags, ask_dadi = assemble(draft, words, chunks, hits, video_duration, cook_note, said, durations)
         except Exception as e:  # validation, repair or model error: retry once with the reason
             error = str(e)[:500]
             continue
@@ -133,8 +138,9 @@ def assemble(
     video_duration: Optional[float] = None,
     cook_note: Optional[str] = None,
     said: Optional[list[SaidAmount]] = None,
+    durations: Optional[list[SaidDuration]] = None,
 ) -> tuple[list[Step], list[Flag], list[str]]:
-    steps = _assemble_steps(draft.steps, words, chunks, video_duration)
+    steps = _assemble_steps(draft.steps, words, chunks, video_duration, durations)
     flags = _assemble_flags(draft.flags, words, hits, steps, cook_note)
     flags = _add_said_flags(flags, said or [], steps)
     ask_dadi = _assemble_ask_dadi(draft.ask_dadi, flags, said or [])
@@ -142,7 +148,8 @@ def assemble(
 
 
 def _assemble_steps(
-    drafts: list[DraftStep], words: list[Word], chunks: list[Chunk], video_duration: Optional[float]
+    drafts: list[DraftStep], words: list[Word], chunks: list[Chunk], video_duration: Optional[float],
+    durations: Optional[list[SaidDuration]] = None,
 ) -> list[Step]:
     # keep steps that point at a real chunk, in chunk order, one step per chunk
     seen: set[int] = set()
@@ -176,6 +183,7 @@ def _assemble_steps(
                 end=end,
                 dadi_quote=quote,
                 look_for=[c.strip() for c in d.look_for if c.strip()][:3],
+                timer=step_timer(start, end, durations or [], d.timer_low, d.timer_high, d.timer_reason),
             )
         )
     return steps

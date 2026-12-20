@@ -26,6 +26,15 @@ class FlagLabel(str, Enum):
     missing = "missing"      # unknown -> goes to the Ask-Dadi list
 
 
+class Timer(BaseModel):
+    """How long to cook a step. Same honesty rule as amounts: said (Dadi gave minutes) or
+    estimated (with a reason). No timer at all when neither is possible."""
+    low: int = Field(..., ge=1, le=180, description="Minutes, lower end")
+    high: int = Field(..., ge=1, le=180, description="Minutes, upper end (== low for one value)")
+    label: FlagLabel = Field(..., description="said or estimated, never missing")
+    reason: Optional[str] = Field(None, description="Dadi's words (said) or why this estimate")
+
+
 class Step(BaseModel):
     n: int = Field(..., ge=1, description="Step number, starting at 1")
     title: str = Field(..., description="Short Hinglish title, e.g. 'Gajar ko ghee mein bhuno'")
@@ -33,6 +42,7 @@ class Step(BaseModel):
     end: float = Field(..., ge=0, description="Clip end in seconds")
     dadi_quote: str = Field("", description="Cook's own words for this step")
     look_for: list[str] = Field(default_factory=list, description="Sensory cues: colour, smell, texture")
+    timer: Optional[Timer] = Field(None, description="Cooking time for 'jab tak ...' steps")
 
 
 class Flag(BaseModel):
@@ -42,6 +52,13 @@ class Flag(BaseModel):
     label: FlagLabel
     value: Optional[str] = Field(None, description="e.g. '~1 litre'; null when missing")
     reason: Optional[str] = Field(None, description="Why this value; required when estimated")
+
+
+class DadiAnswer(BaseModel):
+    """Dadi's reply to an Ask-Dadi question, recorded after the video."""
+    question: str
+    answer: str = Field(..., description="What Dadi said or typed")
+    value: Optional[str] = Field(None, description="Amount pulled out of the answer, Roman script")
 
 
 class Recipe(BaseModel):
@@ -55,6 +72,7 @@ class Recipe(BaseModel):
     steps: list[Step] = Field(default_factory=list)
     flags: list[Flag] = Field(default_factory=list)
     ask_dadi: list[str] = Field(default_factory=list)
+    dadi_answers: list[DadiAnswer] = Field(default_factory=list)
 
 
 # ---- API request / response bodies ----
@@ -84,6 +102,15 @@ class AskResponse(BaseModel):
     step_n: int
     start: float
     end: float
+    grounded: bool = Field(True, description="False = not in the video; the answer says so and the question goes to Ask Dadi")
+    evidence: Optional[str] = Field(None, description="Where the answer comes from, e.g. 'Dadi ne 1:23 pe bola: \"...\"'")
+    evidence_time: Optional[float] = Field(None, description="Seconds into the video of the evidence")
+
+
+class DadiAnswerRequest(BaseModel):
+    question: str = Field(..., description="The Ask-Dadi question being answered")
+    text: Optional[str] = Field(None, description="Typed answer")
+    audio_key: Optional[str] = Field(None, description="S3 key of Dadi's recorded voice answer")
 
 
 class AudioUrlResponse(BaseModel):

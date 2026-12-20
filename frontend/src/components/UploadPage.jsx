@@ -27,6 +27,19 @@ export default function UploadPage() {
 
   const busy = progress !== null;
   return (
+    <>
+    <section className="card festive">
+      <h2>❄️ Sardiyon ki recipes</h2>
+      <p>
+        Lohri ki gajak, Sankranti ke til ke laddoo, Christmas ka plum cake… aur Dadi ka gajar ka halwa.
+        Ye recipes kisi kitaab mein nahi, Dadi ke haath mein hain. Ek video, aur woh hamesha ke liye family ki ho jaati hain.
+      </p>
+      <ul className="how">
+        <li>🎥 Dadi ka video daalo</li>
+        <li>📝 Steps, andaaz aur timers khud ban jaate hain</li>
+        <li>🙌 Cook karte waqt bolke poochho: “Dadi, agla step”</li>
+      </ul>
+    </section>
     <form className="card upload" onSubmit={submit}>
       <h1>Dadi ka video daaliye</h1>
       <p className="muted">Ek baar upload karo. Steps, andaaz aur clips hum bana denge.</p>
@@ -63,5 +76,6 @@ export default function UploadPage() {
         {busy ? "Ruko zara…" : "Upload karo"}
       </button>
     </form>
+    </>
   );
 }

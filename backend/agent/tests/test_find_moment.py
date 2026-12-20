@@ -12,7 +12,7 @@ from backend.agent.find_moment import (
     find_moment,
     key,
 )
-from backend.app.models import AskResponse, FlagLabel, Recipe
+from backend.app.models import AskResponse, Flag, FlagLabel, Recipe
 
 ROOT = Path(__file__).resolve().parents[3]
 RECIPE = Recipe.model_validate(json.loads((ROOT / "samples" / "recipe_demo.json").read_text(encoding="utf-8")))
@@ -183,3 +183,46 @@ def test_said_amount_beats_estimate():
     r.flags.append(Flag(phrase="doodh 2 cup", time=80.0, step_n=4, label=FlagLabel.said, value="2 cup"))
     resp, method = answer_question(r, "Doodh kitna daalna hai?", None)
     assert method == "amount" and "2 cup" in resp.answer and resp.start == 79.0
+
+
+# ---------- grounding: evidence + refusal ----------
+
+def test_every_answer_cites_where_in_the_video():
+    for q, _ in QUESTIONS:
+        resp, method = answer_question(RECIPE, q, asker=None)
+        assert resp.grounded and resp.evidence and resp.evidence_time is not None, (q, method)
+
+
+def test_said_amount_evidence_quotes_dadi_with_time():
+    r = RECIPE.model_copy(deep=True)
+    r.flags.append(Flag(phrase="doodh 2 cup", time=80.0, step_n=4, label=FlagLabel.said, value="2 cup"))
+    resp, _ = answer_question(r, "Doodh kitna daalna hai?", None)
+    assert resp.evidence == 'Dadi ne 1:20 pe bola: "doodh 2 cup"' and resp.evidence_time == 80.0
+
+
+def test_off_topic_question_is_refused_without_llm():
+    resp, method = answer_question(RECIPE, "Pizza ka base kaise banaye?", None)
+    assert method == "refused" and not resp.grounded and resp.evidence is None
+    assert "nahi hai" in resp.answer and "Dadi" in resp.answer
+
+
+def test_model_saying_not_in_video_is_refused():
+    resp, method = answer_question(
+        RECIPE, "Gajar halwa fridge mein kitne din chalega?",
+        lambda s, u: AskDraft(step_n=3, answer="5 din tak chalega.", in_video=False))
+    assert method == "refused" and not resp.grounded and "5 din" not in resp.answer
+
+
+def test_llm_evidence_uses_chunk_time():
+    from backend.agent.transcript import Chunk
+    chunks = [Chunk(0, 0.0, 9.0, 0, 5, "a"), Chunk(1, 79.0, 86.0, 5, 9, "बस अब दूध डालो")]
+    resp, _ = answer_question(RECIPE, "Doodh kab daalna hai?",
+                              lambda s, u: AskDraft(step_n=4, chunk=1, answer="Ab doodh daalo.", evidence="bas ab doodh daalo"),
+                              chunks)
+    assert resp.evidence == 'Dadi ne 1:19 pe bola: "bas ab doodh daalo"' and resp.evidence_time == 79.0
+
+
+def test_how_many_days_is_not_an_amount_question():
+    asker = fake_asker(step_n=3)
+    _, method = answer_question(RECIPE, "Gajar halwa fridge mein kitne din chalega?", asker)
+    assert method != "amount" and asker.calls  # goes to the model, which can refuse

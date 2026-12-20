@@ -4,6 +4,39 @@
   "description": "Generated from backend/app/models.py. Do not edit by hand.",
   "Recipe": {
     "$defs": {
+      "DadiAnswer": {
+        "description": "Dadi's reply to an Ask-Dadi question, recorded after the video.",
+        "properties": {
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "answer": {
+            "description": "What Dadi said or typed",
+            "title": "Answer",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amount pulled out of the answer, Roman script",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "DadiAnswer",
+        "type": "object"
+      },
       "Flag": {
         "properties": {
           "phrase": {
@@ -119,6 +152,18 @@
             },
             "title": "Look For",
             "type": "array"
+          },
+          "timer": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Timer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Cooking time for 'jab tak ...' steps"
           }
         },
         "required": [
@@ -128,6 +173,49 @@
           "end"
         ],
         "title": "Step",
+        "type": "object"
+      },
+      "Timer": {
+        "description": "How long to cook a step. Same honesty rule as amounts: said (Dadi gave minutes) or\nestimated (with a reason). No timer at all when neither is possible.",
+        "properties": {
+          "low": {
+            "description": "Minutes, lower end",
+            "maximum": 180,
+            "minimum": 1,
+            "title": "Low",
+            "type": "integer"
+          },
+          "high": {
+            "description": "Minutes, upper end (== low for one value)",
+            "maximum": 180,
+            "minimum": 1,
+            "title": "High",
+            "type": "integer"
+          },
+          "label": {
+            "$ref": "#/$defs/FlagLabel",
+            "description": "said or estimated, never missing"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Dadi's words (said) or why this estimate",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "low",
+          "high",
+          "label"
+        ],
+        "title": "Timer",
         "type": "object"
       }
     },
@@ -212,6 +300,13 @@
         },
         "title": "Ask Dadi",
         "type": "array"
+      },
+      "dadi_answers": {
+        "items": {
+          "$ref": "#/$defs/DadiAnswer"
+        },
+        "title": "Dadi Answers",
+        "type": "array"
       }
     },
     "required": [
@@ -272,6 +367,38 @@
       "end": {
         "title": "End",
         "type": "number"
+      },
+      "grounded": {
+        "default": true,
+        "description": "False = not in the video; the answer says so and the question goes to Ask Dadi",
+        "title": "Grounded",
+        "type": "boolean"
+      },
+      "evidence": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Where the answer comes from, e.g. 'Dadi ne 1:23 pe bola: \"...\"'",
+        "title": "Evidence"
+      },
+      "evidence_time": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Seconds into the video of the evidence",
+        "title": "Evidence Time"
       }
     },
     "required": [

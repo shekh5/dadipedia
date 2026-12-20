@@ -196,3 +196,68 @@ def test_voice_question_uses_transcriber(aws, client, monkeypatch):
     monkeypatch.setattr(main, "get_backend", backend_with_voice)
     r = client.post(f"/recipes/{rid}/ask", json={"audio_key": "questions/q1.webm"})
     assert r.status_code == 200 and heard == ["questions/q1.webm"] and r.json()["step_n"] == 4
+
+
+def _ready_recipe(client):
+    rid = client.post("/recipes", json={"title": "t"}).json()["recipe_id"]
+    client.post(f"/recipes/{rid}/process")
+    return rid
+
+
+def test_question_not_in_video_goes_to_ask_dadi(aws, client):
+    rid = _ready_recipe(client)
+    r = client.post(f"/recipes/{rid}/ask", json={"question": "Pizza ka base kaise banaye?"}).json()
+    assert r["grounded"] is False and r["evidence"] is None
+    assert "Pizza ka base kaise banaye?" in client.get(f"/recipes/{rid}").json()["ask_dadi"]
+    client.post(f"/recipes/{rid}/ask", json={"question": "pizza ka base kaise banaye?"})  # no duplicate
+    assert len([q for q in client.get(f"/recipes/{rid}").json()["ask_dadi"] if "izza" in q]) == 1
+
+
+def test_grounded_answer_has_evidence(aws, client):
+    rid = _ready_recipe(client)
+    r = client.post(f"/recipes/{rid}/ask", json={"question": "Kaise pata chalega gajar ready hai?"}).json()
+    assert r["grounded"] is True and r["evidence"].startswith("Dadi ne ") and r["evidence_time"] is not None
+
+
+def test_dadi_answer_text_updates_flag(aws, client, monkeypatch):
+    monkeypatch.setattr(pipeline, "EXTRACTOR", None)
+    rid = _ready_recipe(client)
+    r = client.post(f"/recipes/{rid}/dadi-answer", json={"question": "Dadi, doodh kitna?", "text": "do litre doodh"})
+    assert r.status_code == 200
+    doodh = [f for f in r.json()["flags"] if "doodh" in f["phrase"]]
+    assert doodh and all(f["label"] == "said" and f["value"] == "2 litre" for f in doodh)
+    assert r.json()["dadi_answers"][0]["value"] == "2 litre"
+
+
+def test_dadi_answer_voice_and_errors(aws, client, monkeypatch):
+    monkeypatch.setattr(pipeline, "EXTRACTOR", None)
+    rid = _ready_recipe(client)
+    assert client.post(f"/recipes/{rid}/dadi-answer", json={"question": "q"}).status_code == 400
+    assert client.post(f"/recipes/{rid}/dadi-answer", json={"question": "q", "audio_key": "k"}).status_code == 501
+
+    def backend_with_voice():
+        b = aws.backend()
+        b.transcribe_question = lambda key: "दो लीटर दूध"
+        return b
+
+    monkeypatch.setattr(main, "get_backend", backend_with_voice)
+    r = client.post(f"/recipes/{rid}/dadi-answer", json={"question": "Doodh kitna?", "audio_key": "audio/a.webm"})
+    assert r.status_code == 200 and r.json()["dadi_answers"][-1]["value"] == "2 litre"
+
+
+def test_translate_endpoint(aws, client, monkeypatch):
+    from backend.agent.translate import RecipeText, TStep
+    calls = []
+
+    def fake(system, user):
+        calls.append(system)
+        return RecipeText(title="Carrot halwa", steps=[TStep(title="Grate carrots")])
+
+    monkeypatch.setattr(pipeline, "TRANSLATOR", fake)
+    pipeline._TRANSLATIONS.clear()
+    rid = _ready_recipe(client)
+    r = client.get(f"/recipes/{rid}/translate?lang=en").json()
+    assert r["title"] == "Carrot halwa" and r["steps"][0]["title"] == "Grate carrots" and r["video_url"]
+    client.get(f"/recipes/{rid}/translate?lang=en")
+    assert len(calls) == 1  # cached
+    assert client.get(f"/recipes/{rid}/translate?lang=xx").status_code == 422

@@ -101,3 +101,57 @@ button:disabled { opacity: .55; cursor: default; }
   .step-extra { padding-left: 14px; }
   .step-title { font-size: 1.15rem; }
 }
+
+/* ---------- winter / festive ---------- */
+.snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.snow span { position: absolute; top: -2rem; color: #cfe3f5; opacity: .75; animation: fall linear infinite; }
+@keyframes fall { to { transform: translateY(110vh) rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+.app > * { position: relative; z-index: 1; }
+.festive { background: linear-gradient(135deg, #fff7ef, #eef5fb); border-color: #d8e6f2; }
+.festive h2 { color: var(--brand); }
+.how { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; font-weight: 600; }
+.footer { text-align: center; margin-top: 28px; }
+
+/* ---------- hands-free ---------- */
+.handsfree.on { border-color: var(--said); background: #f2faf4; }
+.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; }
+.inline input[type=checkbox] { width: 20px; height: 20px; }
+select { font: inherit; min-height: 40px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.listen-dot { width: 14px; height: 14px; border-radius: 50%; background: #bbb; }
+.listen-dot.live { background: var(--miss); animation: blink 1.2s infinite; }
+.heard { color: #4a5a4a; font-style: italic; margin: 4px 0 0; }
+
+/* ---------- grounded answers ---------- */
+.evidence { display: block; text-align: left; min-height: 0; padding: 8px 12px; margin: 0 0 10px; border-radius: 10px;
+  background: #fff; border: 1px dashed var(--brand-2); color: #5a3a24; font-size: .95rem; width: 100%; justify-content: flex-start; }
+.answer.refused { border-color: var(--est); background: #fffbea; }
+.answer.error-card { border-color: var(--miss); background: #fdecea; }
+
+/* ---------- toolbar, timers, thumbnails ---------- */
+.toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.toolbar .section-title { margin: 0; }
+.timer { font-weight: 600; }
+.timer em { font-style: normal; font-weight: 400; font-size: .85rem; }
+.timer.said { border-color: var(--said); color: var(--said); background: #eaf6ee; }
+.timer.estimated { border-color: var(--est); color: var(--est); background: #fff6dc; }
+.timer.running { background: var(--brand); color: #fff; border-color: var(--brand); font-variant-numeric: tabular-nums; }
+.alert { border: 2px solid var(--miss); background: #fff3f1; display: grid; gap: 6px; animation: pulse 1.5s 3; }
+@keyframes pulse { 50% { transform: scale(1.01); box-shadow: 0 0 0 6px #b3261e22; } }
+.thumb { flex: none; width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #000; }
+.small-n { display: inline-grid; width: 28px; height: 28px; font-size: .9rem; margin-right: 8px; vertical-align: middle; }
+.step-extra { padding-left: 14px; }
+
+/* ---------- Ask Dadi + Dadi's page ---------- */
+.dadi-answers { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.dadi-answers li { display: grid; gap: 2px; }
+.dadi-answers .badge { margin-left: 6px; }
+.dadi-page { font-size: 1.15rem; }
+.dadi-hero { background: linear-gradient(135deg, #fff1e0, #ffe3e3); }
+.dadi-question { font-size: 1.5rem; font-weight: 700; margin: 0 0 12px; }
+.dadi-mic { width: 100%; min-height: 72px; font-size: 1.4rem; font-weight: 700; background: var(--said); color: #fff; border-color: var(--said); margin-bottom: 10px; }
+.dadi-mic.on { background: var(--miss); border-color: var(--miss); animation: blink 1s infinite; }
+
+@media (max-width: 480px) {
+  .thumb { width: 84px; }
+}

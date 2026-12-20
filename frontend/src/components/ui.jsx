@@ -6,11 +6,14 @@ export function fmt(sec = 0) {
 const LABELS = { said: "Said", estimated: "Estimated", missing: "Missing" };
 
 // Andaaz flag badge. Tapping plays the clip where the phrase is said.
-export function Badge({ flag, onPlay }) {
+export function Badge({ flag, onPlay, scaled = false }) {
+  // said flags are named "ghee 4-5 chammach": don't show the amount twice
+  const words = flag.phrase.split(" ");
+  const base = /\d/.test(flag.phrase) && flag.value ? words.filter((w) => !/\d/.test(w) && !/^(g|kg|ml|cup|chammach|katori|litre|tbsp|tsp)$/i.test(w)).join(" ") || flag.phrase : flag.phrase;
   const value = flag.value ? ` · ${flag.value}` : "";
   return (
     <button className={`badge ${flag.label}`} onClick={onPlay} title={flag.reason || ""}>
-      <strong>{LABELS[flag.label] || flag.label}</strong> {flag.phrase}{value} ▶
+      <strong>{LABELS[flag.label] || flag.label}</strong> {base}{value}{scaled && flag.value ? " ×" : ""} ▶
     </button>
   );
 }
