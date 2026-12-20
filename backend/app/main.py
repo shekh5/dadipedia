@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app import pipeline
@@ -27,6 +27,7 @@ from backend.app.models import (
     AudioUrlResponse,
     CreateRecipeRequest,
     CreateRecipeResponse,
+    DadiAnswerRequest,
     ProcessResponse,
     Recipe,
     Status,
@@ -130,3 +131,41 @@ def audio_url() -> AudioUrlResponse:
         key = f"questions/{uuid.uuid4().hex[:8]}.webm"
         return AudioUrlResponse(audio_key=key, upload_url="https://example.com/mock-upload")
     return pipeline.audio_url(get_backend())
+
+
+@app.post("/recipes/{recipe_id}/dadi-answer", response_model=Recipe)
+def dadi_answer(recipe_id: str, body: DadiAnswerRequest) -> Recipe:
+    """Dadi answers an Ask-Dadi question; matching flags become 'said'. Returns the updated recipe."""
+    if not body.text and not body.audio_key:
+        raise HTTPException(400, "Send either text or audio_key")
+    if MOCK_MODE:
+        if not body.text:
+            raise HTTPException(501, "Voice answers need real mode; send {text}")
+        from backend.agent.dadi_answer import apply_dadi_answer
+
+        recipe = _demo_recipe()
+        recipe.recipe_id = recipe_id
+        return apply_dadi_answer(recipe, body.question, body.text)
+    try:
+        return _real(pipeline.dadi_answer, get_backend(), recipe_id, body.question, body.text, body.audio_key)
+    except pipeline.VoiceUnavailable:
+        raise HTTPException(501, "Voice answers not wired; send {text}")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/recipes/{recipe_id}/translate", response_model=Recipe)
+def translate(recipe_id: str, lang: str = Query("en", description="en, hi, ta, bn, mr, gu")) -> Recipe:
+    """The recipe's text in another language. Times, labels and timers are unchanged."""
+    from backend.agent.translate import LANGS
+
+    if lang not in LANGS:
+        raise HTTPException(422, f"lang must be one of {', '.join(LANGS)}")
+    if MOCK_MODE:
+        return get_recipe(recipe_id)  # no Bedrock in mock mode: original text
+    try:
+        return _real(pipeline.translate, get_backend(), recipe_id, lang)
+    except (pipeline.NotFound, pipeline.NotReady, HTTPException):
+        raise
+    except Exception as e:  # Bedrock throttled/unavailable: say so, the UI keeps Hinglish
+        raise HTTPException(503, f"Translation unavailable right now: {e}")

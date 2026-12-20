@@ -30,6 +30,10 @@ Rules:
    Never give a value without a label. Never use "estimated" without a reason.
 6. ask_dadi: 2 or 3 short questions to ask the cook about the most important missing or unclear amounts.
    Never ask about an amount listed under "Amounts said clearly": Dadi already told it.
+7. Timers: for a step where something cooks "until" a cue (jab tak, tab tak, pakne do, bhuno, sukhne do),
+   give timer_low and timer_high in minutes for the quantities in this recipe, and timer_reason
+   (e.g. "1 kg gajar ko naram hone mein aam taur pe 15-20 min"). If Dadi says the minutes herself, use hers.
+   Steps without cooking time (cutting, adding) get no timer.
 """
 
 

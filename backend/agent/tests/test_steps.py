@@ -271,3 +271,37 @@ def test_dynamodb_item_has_no_floats_and_round_trips():
     back = item_to_recipe(item)
     r.video_url = None
     assert back == r
+
+
+# ---------- timers ----------
+
+def _words(text, t0=0.0):
+    from backend.agent.transcript import Word
+    return [Word(w, t0 + i, t0 + i + 0.5, 1.0) for i, w in enumerate(text.split())]
+
+
+def test_said_durations_devanagari_roman_and_ranges():
+    from backend.agent.timers import detect_said_durations
+    d = detect_said_durations(_words("इसे 10 से 15 मिनट पकाना है फिर aadha ghanta rakho aur 2 cup doodh"))
+    assert [(x.low, x.high) for x in d] == [(10, 15), (30, 30)]
+
+
+def test_step_timer_said_beats_estimate_and_bad_estimates_are_dropped():
+    from backend.agent.timers import SaidDuration, step_timer
+    said = [SaidDuration(10, 15, 60.0, "10 se 15 minute")]
+    t = step_timer(50, 90, said, 20, 25, "guess")
+    assert (t.low, t.high, t.label) == (10, 15, FlagLabel.said)
+    t = step_timer(0, 40, said, 15, 20, "1 kg gajar naram hone mein")   # said is outside this step
+    assert (t.low, t.high, t.label) == (15, 20, FlagLabel.estimated)
+    assert step_timer(0, 40, [], 15, 20, None) is None                 # estimate without reason
+    assert step_timer(0, 40, [], 20, 10, "x") is None                   # backwards range
+    assert step_timer(0, 40, [], 1, 120, "x") is None                   # uselessly wide
+
+
+def test_recipe_steps_get_timers_from_the_draft():
+    draft = GOOD.model_copy(deep=True)
+    draft.steps[2].timer_low, draft.steps[2].timer_high, draft.steps[2].timer_reason = 15, 20, "gajar naram hone tak"
+    r = build(draft)
+    assert r.steps[2].timer.low == 15 and r.steps[2].timer.label == FlagLabel.estimated
+    assert r.steps[0].timer is None
+    assert item_to_recipe(recipe_to_item(r)).steps[2].timer == r.steps[2].timer

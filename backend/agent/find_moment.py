@@ -13,6 +13,12 @@ Clip window (6-12 s, the moment, not the whole step):
   otherwise     -> the first 12 s of the step
   3. keyword fallback   if the LLM is off, slow or wrong: score steps by Hinglish keyword match.
 
+Grounding (no made-up answers):
+  every answer carries `evidence`: where in the video it comes from ("Dadi ne 1:23 pe bola: ...").
+  If the video doesn't answer the question (model says in_video=false, or no keyword matches at
+  all), the reply says so (grounded=false) instead of guessing, and pipeline.ask adds the
+  question to the Ask-Dadi list. Same idea as citing sources + a refusal path in RAG.
+
 A recipe has at most 6 steps, so the whole recipe fits in the prompt: no retrieval/vector DB
 needed at this size.
 
@@ -37,6 +43,8 @@ LEAD_IN = 1.0
 MIN_CLIP = 6.0
 MAX_CLIP = 12.0
 FLAG_CLIP = 10.0
+NOT_IN_VIDEO = "Ye video mein nahi hai. Dadi se poochho, maine Ask Dadi list mein jod diya."
+EVIDENCE_WORDS = 14
 
 
 # ---------- Hinglish normalisation ----------
@@ -48,7 +56,8 @@ _STOP = set(keys(
 ))
 _AMOUNT = set(keys("kitna kitni kitne"))
 _DONE = set(keys("ready pata pehchan pehchane hua done"))
-_DURATION = set(keys("der minute minat time samay"))
+_DURATION = set(keys("der minute minat time samay din dino ghanta ghante hafta mahina"))
+_STORAGE = set(keys("fridge store rakh rakhe rakhna chalega kharab bacha"))
 _COOK_VERBS = set(keys("bhuno bhuna bhunna pakao pakana garam ubaalo ubalo sekna seko talo"))
 
 
@@ -121,8 +130,18 @@ def _step_at(recipe: Recipe, t: float) -> int:
     return recipe.steps[-1].n if t >= recipe.steps[-1].end else recipe.steps[0].n
 
 
+def mmss(sec: float) -> str:
+    s = max(0, int(round(sec)))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def said_at(t: float, words: str) -> str:
+    return f'Dadi ne {mmss(t)} pe bola: "{_clip(words.strip(), EVIDENCE_WORDS)}"'
+
+
 def _response(recipe: Recipe, step_n: int, answer: str, at: Optional[float] = None,
-              chunk: Optional[Chunk] = None) -> AskResponse:
+              chunk: Optional[Chunk] = None, evidence: Optional[str] = None,
+              evidence_time: Optional[float] = None, grounded: bool = True) -> AskResponse:
     """Short clip of the moment. Times always come from the recipe/transcript, never from the model."""
     if chunk is not None:
         start = max(0.0, chunk.start - LEAD_IN)
@@ -134,7 +153,21 @@ def _response(recipe: Recipe, step_n: int, answer: str, at: Optional[float] = No
     else:
         s = _step(recipe, step_n)
         start, end = s.start, min(s.end, s.start + MAX_CLIP)
-    return AskResponse(answer=_clip(answer), step_n=step_n, start=round(start, 2), end=round(end, 2))
+    return AskResponse(answer=_clip(answer), step_n=step_n, start=round(start, 2), end=round(end, 2),
+                       grounded=grounded, evidence=evidence,
+                       evidence_time=None if evidence_time is None else round(evidence_time, 2))
+
+
+def flag_evidence(f: Flag) -> str:
+    if f.label == FlagLabel.said:
+        return said_at(f.time, f.phrase)
+    if f.label == FlagLabel.estimated:
+        return f"Dadi ne {mmss(f.time)} pe '{f.phrase}' kaha; andaaz ki wajah: {f.reason}"
+    return f"Dadi ne {mmss(f.time)} pe '{f.phrase}' kaha, amount nahi bataya"
+
+
+def step_evidence(s: Step) -> str:
+    return said_at(s.start, s.dadi_quote or s.title)
 
 
 def flag_answer(f: Flag) -> str:
@@ -155,8 +188,8 @@ def step_answer(s: Step) -> str:
 
 def amount_flag(recipe: Recipe, question: str) -> Optional[Flag]:
     qkeys = keys(question)
-    if "amount" not in _intents(qkeys):
-        return None
+    if "amount" not in _intents(qkeys) or "duration" in _intents(qkeys) or _STORAGE & set(qkeys):
+        return None  # "kitne din chalega" is about time/storage, not how much to add
     content = _content(qkeys)
     # what Dadi said beats an estimate, an estimate beats "missing"
     rank = {FlagLabel.said: 0, FlagLabel.estimated: 1, FlagLabel.missing: 2}
@@ -172,6 +205,8 @@ class AskDraft(BaseModel):
     step_n: int = Field(..., description="Number of the step whose video clip best answers the question")
     chunk: Optional[int] = Field(None, description="Transcript chunk number C<n> where Dadi says or shows the answer")
     answer: str = Field(..., description="One line, at most 20 words, simple Hinglish (Roman script)")
+    in_video: bool = Field(True, description="False if the recipe and transcript do not answer this question")
+    evidence: Optional[str] = Field(None, description="Dadi's own words that answer it, Roman script, max 12 words")
 
 
 Asker = Callable[[str, str], AskDraft]  # (system_prompt, user_prompt) -> draft
@@ -181,7 +216,10 @@ You help someone cook while they watch their Dadi's recipe video. They ask a que
 step whose video clip shows the answer and reply in ONE line of simple Hinglish (Roman script), at most 20 words.
 Use only facts from the recipe below. Never state an amount that is not in the flags; if a flag is
 "missing", say Dadi did not tell the amount. For "kaise pata chalega / ready" questions, use the look_for cues.
-If transcript chunks are given, also set chunk to the C<n> where Dadi says or shows the answer.
+If transcript chunks are given, also set chunk to the C<n> where Dadi says or shows the answer, and set
+evidence to Dadi's own words from that chunk, transliterated to Roman script, max 12 words.
+If the recipe and transcript do NOT answer the question (other dish, other topic, or a detail Dadi never
+mentions), set in_video to false. Do not guess from general cooking knowledge.
 """
 
 
@@ -226,14 +264,15 @@ def _unlabelled_number(answer: str, recipe: Recipe) -> bool:
 
 def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None,
                     chunks: Optional[list[Chunk]] = None) -> tuple[AskResponse, str]:
-    """Returns (response, method) where method is amount | llm | keyword. Used by eval."""
+    """Returns (response, method) where method is amount | llm | keyword | refused. Used by eval."""
     if not recipe.steps:
         raise ValueError("recipe has no steps")
     question = question.strip()
 
     f = amount_flag(recipe, question)
     if f is not None:
-        return _response(recipe, f.step_n, flag_answer(f), at=f.time), "amount"
+        return _response(recipe, f.step_n, flag_answer(f), at=f.time,
+                         evidence=flag_evidence(f), evidence_time=f.time), "amount"
 
     ranked = rank_steps(recipe, question)
     best_n = ranked[0][0]
@@ -242,17 +281,40 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
         try:
             draft = asker(ASK_SYSTEM_PROMPT, build_ask_prompt(recipe, question, chunks))
             valid = {s.n for s in recipe.steps}
+            if draft is not None and not draft.in_video:
+                return not_in_video(recipe, best_n), "refused"
             if draft is not None and draft.step_n in valid:
                 answer = draft.answer.strip()
                 if not answer or _unlabelled_number(answer, recipe):
                     answer = step_answer(_step(recipe, draft.step_n))
                 chunk = chunks[draft.chunk] if chunks and draft.chunk is not None and 0 <= draft.chunk < len(chunks) else None
-                return _response(recipe, draft.step_n, answer, chunk=chunk), "llm"
+                if chunk is not None:
+                    ev = said_at(chunk.start, (draft.evidence or "").strip() or chunk.text)
+                    ev_t = chunk.start
+                else:
+                    ev, ev_t = step_evidence(_step(recipe, draft.step_n)), _step(recipe, draft.step_n).start
+                return _response(recipe, draft.step_n, answer, chunk=chunk, evidence=ev, evidence_time=ev_t), "llm"
             log.warning("asker returned invalid step %s; using keyword fallback", getattr(draft, "step_n", None))
         except Exception:  # cook mode must always answer: fall back, don't retry (latency)
             log.exception("asker failed; using keyword fallback")
 
-    return _response(recipe, best_n, step_answer(_step(recipe, best_n))), "keyword"
+    if ranked[0][1] <= 0 and not _on_topic(recipe, question):
+        return not_in_video(recipe, best_n), "refused"  # nothing in the question is in this recipe: don't guess
+    s = _step(recipe, best_n)
+    return _response(recipe, best_n, step_answer(s), evidence=step_evidence(s), evidence_time=s.start), "keyword"
+
+
+def _on_topic(recipe: Recipe, question: str) -> bool:
+    """Any content word of the question anywhere in the recipe (dish name included)?
+    Only used when no step matched: refusing a real recipe question is worse than a weak clip."""
+    text = " ".join([recipe.title] + [f"{s.title} {s.dadi_quote} {' '.join(s.look_for)}" for s in recipe.steps]
+                    + [f.phrase for f in recipe.flags])
+    rk = keys(text)
+    return any(_match(q, rk) for q in _content(keys(question)))
+
+
+def not_in_video(recipe: Recipe, step_n: int) -> AskResponse:
+    return _response(recipe, step_n, NOT_IN_VIDEO, grounded=False)
 
 
 def find_moment(recipe: Recipe, question: str, asker: Optional[Asker] = bedrock_asker,
