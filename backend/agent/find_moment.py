@@ -159,6 +159,8 @@ def _response(recipe: Recipe, step_n: int, answer: str, at: Optional[float] = No
 
 
 def flag_evidence(f: Flag) -> str:
+    if f.reason and f.reason.startswith("Dadi ne baad mein bataya"):
+        return f.reason  # answered on her Ask-Dadi page, not in the video
     if f.label == FlagLabel.said:
         return said_at(f.time, f.phrase)
     if f.label == FlagLabel.estimated:

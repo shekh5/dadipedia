@@ -29,6 +29,7 @@ _UNITS = {
     "ग्राम": "g", "gram": "g", "grams": "g", "g": "g", "gm": "g",
     "किलो": "kg", "kilo": "kg", "kg": "kg", "लीटर": "litre", "litre": "litre", "liter": "litre", "l": "litre",
     "मिली": "ml", "ml": "ml", "tbsp": "tbsp", "tsp": "tsp",
+    "मुट्ठी": "mutthi", "mutthi": "mutthi", "muththi": "mutthi", "चुटकी": "chutki", "chutki": "chutki",
 }
 _RANGE_WORDS = {"से", "se", "to", "-", "या", "ya"}
 # Devanagari / Roman ingredient -> Roman name (matches hinglish.key of questions like "ghee kitna")
@@ -36,7 +37,7 @@ _INGREDIENTS = {
     "घी": "ghee", "ghee": "ghee", "दूध": "doodh", "doodh": "doodh", "गाजर": "gajar", "gajar": "gajar",
     "चीनी": "cheeni", "cheeni": "cheeni", "शक्कर": "shakkar", "मावा": "mawa", "mawa": "mawa",
     "खोया": "khoya", "khoya": "khoya", "काजू": "kaju", "kaju": "kaju", "बादाम": "badaam", "badaam": "badaam",
-    "किशमिश": "kishmish", "kishmish": "kishmish", "इलायची": "elaichi", "elaichi": "elaichi",
+    "चिनी": "cheeni", "chini": "cheeni", "किशमिश": "kishmish", "kishmish": "kishmish", "इलायची": "elaichi", "elaichi": "elaichi",
     "पानी": "pani", "pani": "pani", "मलाई": "malai", "पाउडर": "milk powder", "तेल": "tel", "मक्खन": "makhan",
     "नमक": "namak", "हल्दी": "haldi", "मेवे": "meve", "पिस्ता": "pista",
 }
@@ -59,6 +60,9 @@ def _num(tok: str):
     t = _clean(tok)
     if re.fullmatch(r"\d+(?:\.\d+)?", t):
         return float(t)
+    frac = re.fullmatch(r"(\d+)/(\d+)", t)  # "1/2 cup"
+    if frac and int(frac.group(2)):
+        return int(frac.group(1)) / int(frac.group(2))
     return _NUM_WORDS.get(t) or _NUM_WORDS.get(tok.lower().strip(".,।?!"))
 
 

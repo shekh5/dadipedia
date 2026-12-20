@@ -33,3 +33,10 @@ def test_said_flag_not_dropped_for_a_different_ingredient_nearby():
     said = [SaidAmount("gajar", "500 g", 61.4, "500g गाजर"), SaidAmount("doodh", "2 cup", 62.7, "दो कप दूध")]
     out = _add_said_flags(model, said, steps)
     assert [f.phrase for f in out] == ["gajar 500 g", "doodh 2 cup"]
+
+
+def test_fraction_amount():
+    from backend.agent.transcript import Word
+    words = [Word(t, float(i), i + 0.5, 1.0) for i, t in enumerate("1/2 कप चीनी डालें".split())]
+    (a,) = detect_said_amounts(words)
+    assert (a.ingredient, a.value) == ("cheeni", "0.5 cup")

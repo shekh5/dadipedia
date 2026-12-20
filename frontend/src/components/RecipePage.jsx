@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getRecipe } from "../api.js";
 import CookMode from "./CookMode.jsx";
 
@@ -14,6 +14,13 @@ export default function RecipePage({ id }) {
   const [error, setError] = useState("");
 
   // Poll every 3 s until ready/failed. Each poll also moves the backend job forward.
+  // Once ready, refresh when the tab gets focus again (Dadi may have answered on her page).
+  const reload = useCallback(() => getRecipe(id).then(setRecipe).catch(() => {}), [id]);
+  useEffect(() => {
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, [reload]);
+
   useEffect(() => {
     let stop = false;
     let timer;
@@ -62,5 +69,5 @@ export default function RecipePage({ id }) {
     );
   }
 
-  return <CookMode recipe={recipe} />;
+  return <CookMode recipe={recipe} onChange={reload} />;
 }

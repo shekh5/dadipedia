@@ -49,16 +49,41 @@ export async function createAndUpload({ title, cookNote, file }, onProgress) {
 }
 
 export async function getRecipe(id) {
-  if (USE_MOCK) return { ...mockRecipe, video_url: mockVideoUrl || import.meta.env.VITE_MOCK_VIDEO_URL || "" };
+  if (USE_MOCK) return { ...mock, flags: mock.flags.map((f) => ({ ...f })), ask_dadi: [...mock.ask_dadi], video_url: mockVideoUrl || import.meta.env.VITE_MOCK_VIDEO_URL || "" };
   return call(`/recipes/${id}`);
 }
 
+const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+const mock = { ...mockRecipe, ask_dadi: [...(mockRecipe.ask_dadi || [])], flags: mockRecipe.flags.map((f) => ({ ...f })), dadi_answers: [] };
+
 function mockAsk(question) {
   const q = question.toLowerCase();
-  const step = mockRecipe.steps.find((s) =>
-    `${s.title} ${s.dadi_quote} ${s.look_for.join(" ")}`.toLowerCase().split(/\s+/).some((w) => w.length > 3 && q.includes(w)),
-  ) || mockRecipe.steps[2];
-  return { answer: `Dadi kehti hain: "${step.dadi_quote}"`, step_n: step.n, start: step.start, end: Math.min(step.start + 12, step.end), question, source: "mock" };
+  const words = (s) => s.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+  const step = mock.steps.find((s) => words(`${s.title} ${s.dadi_quote} ${s.look_for.join(" ")}`).some((w) => q.includes(w)));
+  if (!step && !words(mock.title).some((w) => q.includes(w))) {
+    if (!mock.ask_dadi.includes(question)) mock.ask_dadi.push(question);
+    return { answer: "Ye video mein nahi hai. Dadi se poochho, maine Ask Dadi list mein jod diya.", step_n: 1, start: 0, end: 0, grounded: false, evidence: null, evidence_time: null, question };
+  }
+  const s = step || mock.steps[2];
+  return {
+    answer: s.look_for.length ? `${s.title}. Dhyan do: ${s.look_for.slice(0, 2).join(", ")}.` : s.title,
+    step_n: s.n, start: s.start, end: Math.min(s.start + 12, s.end), grounded: true,
+    evidence: `Dadi ne ${mmss(s.start)} pe bola: "${s.dadi_quote}"`, evidence_time: s.start, question,
+  };
+}
+
+function mockDadiAnswer(question, text) {
+  const m = text.match(/(\d+(?:\.\d+)?(?:\s*-\s*\d+)?)\s*(katori|cup|chammach|g|kg|litre|ml|tbsp|tsp)/i);
+  const value = m ? `${m[1]} ${m[2]}` : text.split(/\s+/).slice(0, 8).join(" ");
+  const topic = question.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+  mock.flags.forEach((f) => {
+    if (f.label !== "said" && topic.some((w) => f.phrase.toLowerCase().includes(w))) {
+      Object.assign(f, { label: "said", value, reason: `Dadi ne baad mein bataya: "${text}"` });
+    }
+  });
+  mock.ask_dadi = mock.ask_dadi.filter((x) => x !== question);
+  mock.dadi_answers = [...mock.dadi_answers.filter((a) => a.question !== question), { question, answer: text, value }];
+  return getRecipe(mock.recipe_id);
 }
 
 export async function ask(id, question) {
@@ -67,11 +92,38 @@ export async function ask(id, question) {
   return { ...res, question };
 }
 
-export async function askByVoice(id, blob) {
-  if (USE_MOCK) return mockAsk("doodh kab daalna hai");
+async function uploadAudio(blob) {
   // The backend signs the audio upload URL for audio/webm.
   const { audio_key, upload_url } = await call("/audio-url", { method: "POST" });
   await putToS3(upload_url, blob, "audio/webm");
+  return audio_key;
+}
+
+export async function askByVoice(id, blob) {
+  if (USE_MOCK) return mockAsk("doodh kab daalna hai");
+  const audio_key = await uploadAudio(blob);
   const res = await call(`/recipes/${id}/ask`, { method: "POST", body: JSON.stringify({ audio_key }) });
   return { ...res, question: res.question || "(voice question)" };
+}
+
+// Dadi answers an Ask-Dadi question; returns the updated recipe.
+export async function dadiAnswer(id, question, { text, blob }) {
+  if (USE_MOCK) return mockDadiAnswer(question, text || "ek katori");
+  const body = text ? { question, text } : { question, audio_key: await uploadAudio(blob) };
+  return call(`/recipes/${id}/dadi-answer`, { method: "POST", body: JSON.stringify(body) });
+}
+
+export const LANGS = [
+  ["", "Hinglish"],
+  ["en", "English"],
+  ["hi", "हिंदी"],
+  ["ta", "தமிழ்"],
+  ["bn", "বাংলা"],
+  ["mr", "मराठी"],
+  ["gu", "ગુજરાતી"],
+];
+
+export async function translateRecipe(id, lang) {
+  if (USE_MOCK) return getRecipe(id);
+  return call(`/recipes/${id}/translate?lang=${encodeURIComponent(lang)}`);
 }

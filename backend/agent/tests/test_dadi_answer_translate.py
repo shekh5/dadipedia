@@ -89,3 +89,20 @@ def test_answer_about_unflagged_ingredient_adds_said_flag_on_its_step():
     f = [f for f in r.flags if f.value == "1.5 katori"][0]
     step = next(s for s in r.steps if s.n == f.step_n)
     assert f.label == FlagLabel.said and "heeni" in step.title.lower() and f.time == step.start
+
+
+def test_new_flag_uses_whole_ingredient_name_and_mutthi_unit():
+    r = recipe()
+    r.steps[4].title = "Dry fruits aur cheeni daalo"
+    r.flags = []
+    apply_dadi_answer(r, "Dry fruits kitne dalne hain?", "ek mutthi kaju badam")
+    (f,) = r.flags
+    assert f.phrase == "dry fruits 1 mutthi" and f.value == "1 mutthi" and f.step_n == 5
+
+
+def test_evidence_for_later_answer_is_not_a_video_time():
+    from backend.agent.find_moment import answer_question
+    r = recipe()
+    apply_dadi_answer(r, "Cheeni kitni daalni hai?", "ek katori cheeni")
+    resp, method = answer_question(r, "Cheeni kitni daalni hai?", None)
+    assert method == "amount" and resp.evidence.startswith("Dadi ne baad mein bataya")

@@ -97,13 +97,21 @@ def matching_flags(recipe: Recipe, question: str) -> list[Flag]:
 
 def step_for(recipe: Recipe, question: str) -> Optional[tuple[Step, str]]:
     """First step whose text mentions a topic word of the question ('cheeni' -> 'Cheeni daalo' step)."""
-    for tok in question.split():
+    toks = question.split()
+
+    def hit(tok: str, step_keys: list[str]) -> bool:
         k = key(tok)
-        if not k or k in _STOP or len(k) < 3:
-            continue
+        return bool(k) and k not in _STOP and len(k) >= 3 and any(
+            k == x or (len(k) >= 4 and k[:4] == x[:4]) for x in step_keys)
+
+    for i, tok in enumerate(toks):
         for st in recipe.steps:
-            if any(k == x or (len(k) >= 4 and k[:4] == x[:4]) for x in keys(f"{st.title} {st.dadi_quote}")):
-                return st, re.sub(r"[^\w]", "", tok.lower())
+            sk = keys(f"{st.title} {st.dadi_quote}")
+            if hit(tok, sk):
+                j = i + 1
+                while j < len(toks) and hit(toks[j], sk):  # "dry fruits", not just "dry"
+                    j += 1
+                return st, " ".join(re.sub(r"[^\w]", "", t.lower()) for t in toks[i:j])
     return None
 
 
