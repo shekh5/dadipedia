@@ -48,6 +48,16 @@ export async function createAndUpload({ title, cookNote, file }, onProgress) {
   return recipe_id;
 }
 
+export async function listRecipes() {
+  if (USE_MOCK) {
+    const timers = mock.steps.filter((s) => s.timer).map((s) => s.timer.high);
+    return [{ recipe_id: mock.recipe_id, title: mock.title, status: "ready", step_count: mock.steps.length,
+      cook_minutes: timers.length ? timers.reduce((a, b) => a + b, 0) : null, open_questions: mock.ask_dadi.length,
+      cover_time: mock.steps[2]?.start || 0, video_url: mockVideoUrl || import.meta.env.VITE_MOCK_VIDEO_URL || null }];
+  }
+  return call("/recipes");
+}
+
 export async function getRecipe(id) {
   if (USE_MOCK) return { ...mock, flags: mock.flags.map((f) => ({ ...f })), ask_dadi: [...mock.ask_dadi], video_url: mockVideoUrl || import.meta.env.VITE_MOCK_VIDEO_URL || "" };
   return call(`/recipes/${id}`);

@@ -21,6 +21,19 @@ def get_recipe(recipe_id: str) -> Recipe | None:
     return item_to_recipe(item) if item else None
 
 
+def list_recipes() -> list[Recipe]:
+    """Every recipe (Scan, paginated). Fine for a family library of tens of recipes; at thousands,
+    add a GSI on (owner, created_at) and Query it instead of scanning the table."""
+    items, kwargs = [], {}
+    while True:
+        page = _table.scan(**kwargs)
+        items += page.get("Items", [])
+        if "LastEvaluatedKey" not in page:
+            break
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    return [item_to_recipe(i) for i in items]
+
+
 def update_status(recipe_id: str, status: str) -> None:
     """Change only the status attribute (no read-modify-write of the whole item)."""
     _table.update_item(

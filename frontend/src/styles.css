@@ -155,3 +155,29 @@ select { font: inherit; min-height: 40px; padding: 4px 8px; border-radius: 10px;
 @media (max-width: 480px) {
   .thumb { width: 84px; }
 }
+
+/* ---------- recipe library ---------- */
+.app { max-width: 980px; }
+.nav { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.nav a { color: var(--brand); font-weight: 600; text-decoration: none; }
+.nav a.active:not(.button) { text-decoration: underline; }
+.small-btn { min-height: 40px; padding: 6px 14px; color: #fff !important; }
+.hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.hero h1 { color: var(--brand); }
+.big-cta { font-size: 1.1rem; padding: 14px 22px; }
+.search { margin: 8px 0 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-top: 12px; }
+.recipe-card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
+.recipe-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px #7a2e0e1f; }
+.cover { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #f6d7b8, #e8b07c); display: grid; place-items: center; }
+.cover video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cover-emoji { font-size: 3rem; }
+.status-pill { position: absolute; top: 8px; left: 8px; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #fff; }
+.status-pill.ready { color: var(--said); }
+.status-pill.transcribing, .status-pill.analysing { color: var(--est); animation: blink 1.5s infinite; }
+.card-body { padding: 12px 14px 14px; }
+.card-body h3 { margin: 0 0 4px; font-size: 1.15rem; }
+.empty { text-align: center; }
+.back { display: inline-block; margin: 4px 0 0; color: var(--brand); font-weight: 600; text-decoration: none; }
+.cook, .dadi-page, .upload, .festive:not(.hero) { max-width: 760px; margin-left: auto; margin-right: auto; }
