@@ -52,6 +52,10 @@ DRAFTER = None
 ASKER: Optional[fm.Asker] = fm.bedrock_asker
 EXTRACTOR: Optional[da.Extractor] = da.bedrock_extractor
 TRANSLATOR: Optional[tr.Translator] = None  # None = Bedrock
+# Where the long Transcribe+agent run happens. None = FastAPI background task (local uvicorn).
+# On Lambda (infra/lambda_handler.py) this is an async self-invoke, because a background task would
+# keep the /process HTTP response open until the whole pipeline finished.
+ASYNC_RUNNER: Optional[Callable[[str, str], None]] = None
 MAX_ASK_DADI = 8  # model gives <= 3; questions the video couldn't answer are added on top
 
 

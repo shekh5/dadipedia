@@ -288,3 +288,11 @@ def test_library_in_mock_mode(monkeypatch, client):
     monkeypatch.setattr(main, "MOCK_MODE", True)
     rows = client.get("/recipes").json()
     assert len(rows) == 1 and rows[0]["status"] == "ready"
+
+
+def test_process_uses_async_runner_when_set(aws, client, monkeypatch):
+    started = []
+    monkeypatch.setattr(pipeline, "ASYNC_RUNNER", lambda rid, job: started.append((rid, job)))
+    rid = client.post("/recipes", json={"title": "t"}).json()["recipe_id"]
+    assert client.post(f"/recipes/{rid}/process").json()["status"] == "transcribing"
+    assert started and started[0][0] == rid and aws.puts == ["uploaded", "transcribing"]  # not run inline

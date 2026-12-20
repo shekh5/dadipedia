@@ -76,3 +76,19 @@ Cost: build minutes and hosting are within free tier for a demo.
 ## Voice questions: batch vs streaming
 Voice questions use **batch** Transcribe (MediaRecorder → S3 → job), 10–30 s per question.
 Transcribe streaming does support hi-IN, so lower latency is possible later, but it needs a WebSocket/HTTP2 client in the browser with signed credentials (Cognito), which is out of scope.
+
+## Deploy without SAM or the AWS CLI (boto3 only)
+
+1. Attach `infra/iam-deploy-policy.json` to the deploying IAM user (in addition to `iam-policy.json`).
+   It only allows the `dadipedia-api` function, the `dadipedia-api-role` role, Amplify Hosting and CORS on `dadipedia-*` buckets.
+2. `python infra/scripts/build_lambda.py` (Linux wheels, no Docker; about 27 MB zipped)
+3. `python infra/scripts/deploy.py backend`: IAM role, Lambda `dadipedia-api` (python3.12, 1024 MB, 600 s), public Function URL
+4. `python infra/scripts/deploy.py frontend`: builds Vite with the API URL, deploys it to Amplify Hosting (https), adds the site to S3 CORS
+5. Run either again to update. URLs are kept in `infra/build/deploy-state.json`.
+
+**Cost:** Lambda and the Function URL stay inside the free tier at demo scale. Amplify Hosting costs a few cents.
+Transcribe (about $0.10 for a 4-minute video) and Bedrock Nova Pro (about $0.01 per recipe) cost the same as locally.
+
+**Why the Lambda invokes itself:** `/process` starts the 1–3 minute Transcribe and agent run as an async
+(`InvocationType=Event`) invocation of the same function. Run as a FastAPI background task, it would keep the HTTP
+response open under Mangum until the whole pipeline finished. Retries are set to 0 so a failure never starts a second pipeline.

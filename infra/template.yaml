@@ -27,13 +27,14 @@ Resources:
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: dadipedia-api
       CodeUri: build/
       Handler: lambda_handler.handler
       Runtime: python3.12
       Architectures: [x86_64]
       MemorySize: 1024
-      # POST /process runs Transcribe + the agent as a FastAPI background task; under Mangum that
-      # finishes inside the same invocation, so allow several minutes. Function URLs have no 29 s limit.
+      # POST /process starts Transcribe + the agent as an async self-invoke (lambda_handler.py),
+      # so the HTTP response returns at once; that pipeline run needs several minutes.
       Timeout: 600
       Environment:
         Variables:
@@ -63,6 +64,9 @@ Resources:
                 - bedrock:InvokeModelWithResponseStream
                 - bedrock:GetInferenceProfile
               Resource: "*"
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:dadipedia-api
 
 Outputs:
   ApiUrl:
