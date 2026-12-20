@@ -27,7 +27,7 @@ export default function App() {
     <div className="app">
       <Snow />
       <header className="topbar">
-        <a href="#/" className="brand">🪔 Dadipedia</a>
+        <a href="#/" className="brand"><span className="brand-logo">🪔</span><span className="brand-text">Dadipedia</span></a>
         <span className="tagline">Dadi ki recipe, Dadi ki zubaani</span>
         {USE_MOCK && <span className="pill">mock mode</span>}
         <nav className="nav">
