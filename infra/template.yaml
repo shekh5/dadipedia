@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Dadipedia backend - FastAPI (backend/app) + Strands agent on one Lambda with a Function URL.
+
+# Build first:  python infra/scripts/build_lambda.py   (creates infra/build/, no Docker needed)
+# Deploy:       sam deploy -t infra/template.yaml --guided --capabilities CAPABILITY_IAM
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: Existing media bucket (infra/scripts/setup_aws.py)
+  TableName:
+    Type: String
+    Default: andaaz_recipes
+  BedrockModelId:
+    Type: String
+    Default: apac.amazon.nova-pro-v1:0
+  FrontendOrigin:
+    Type: String
+    Default: http://localhost:5173
+  TranscribeConfig:
+    Type: String
+    Default: A
+    AllowedValues: [A, B]
+
+Resources:
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: dadipedia-api
+      CodeUri: build/
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 1024
+      # POST /process starts Transcribe + the agent as an async self-invoke (lambda_handler.py),
+      # so the HTTP response returns at once; that pipeline run needs several minutes.
+      Timeout: 600
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref BucketName
+          DDB_TABLE: !Ref TableName
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          FRONTEND_ORIGIN: !Ref FrontendOrigin
+          TRANSCRIBE_CONFIG: !Ref TranscribeConfig
+          MOCK_MODE: "false"
+      FunctionUrlConfig:
+        AuthType: NONE   # demo only; CORS is handled by FastAPI, not here, to avoid duplicate headers
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref BucketName
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TableName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - transcribe:StartTranscriptionJob
+                - transcribe:GetTranscriptionJob
+                - transcribe:GetVocabulary
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+                - bedrock:GetInferenceProfile
+              Resource: "*"
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:dadipedia-api
+
+Outputs:
+  ApiUrl:
+    Description: Frontend VITE_API_URL (drop the trailing slash)
+    Value: !GetAtt ApiFunctionUrl.FunctionUrl

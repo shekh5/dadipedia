@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dadipedia contracts",
+  "description": "Generated from backend/app/models.py. Do not edit by hand.",
+  "Recipe": {
+    "$defs": {
+      "DadiAnswer": {
+        "description": "Dadi's reply to an Ask-Dadi question, recorded after the video.",
+        "properties": {
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "answer": {
+            "description": "What Dadi said or typed",
+            "title": "Answer",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amount pulled out of the answer, Roman script",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "DadiAnswer",
+        "type": "object"
+      },
+      "Flag": {
+        "properties": {
+          "phrase": {
+            "description": "Vague phrase as spoken, e.g. 'itna doodh'",
+            "title": "Phrase",
+            "type": "string"
+          },
+          "time": {
+            "description": "Seconds into the video",
+            "minimum": 0,
+            "title": "Time",
+            "type": "number"
+          },
+          "step_n": {
+            "minimum": 1,
+            "title": "Step N",
+            "type": "integer"
+          },
+          "label": {
+            "$ref": "#/$defs/FlagLabel"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "e.g. '~1 litre'; null when missing",
+            "title": "Value"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Why this value; required when estimated",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "phrase",
+          "time",
+          "step_n",
+          "label"
+        ],
+        "title": "Flag",
+        "type": "object"
+      },
+      "FlagLabel": {
+        "enum": [
+          "said",
+          "estimated",
+          "missing"
+        ],
+        "title": "FlagLabel",
+        "type": "string"
+      },
+      "Status": {
+        "enum": [
+          "uploaded",
+          "transcribing",
+          "analysing",
+          "ready",
+          "failed"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "Step": {
+        "properties": {
+          "n": {
+            "description": "Step number, starting at 1",
+            "minimum": 1,
+            "title": "N",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short Hinglish title, e.g. 'Gajar ko ghee mein bhuno'",
+            "title": "Title",
+            "type": "string"
+          },
+          "start": {
+            "description": "Clip start in seconds",
+            "minimum": 0,
+            "title": "Start",
+            "type": "number"
+          },
+          "end": {
+            "description": "Clip end in seconds",
+            "minimum": 0,
+            "title": "End",
+            "type": "number"
+          },
+          "dadi_quote": {
+            "default": "",
+            "description": "Cook's own words for this step",
+            "title": "Dadi Quote",
+            "type": "string"
+          },
+          "look_for": {
+            "description": "Sensory cues: colour, smell, texture",
+            "items": {
+              "type": "string"
+            },
+            "title": "Look For",
+            "type": "array"
+          },
+          "timer": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Timer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Cooking time for 'jab tak ...' steps"
+          }
+        },
+        "required": [
+          "n",
+          "title",
+          "start",
+          "end"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "Timer": {
+        "description": "How long to cook a step. Same honesty rule as amounts: said (Dadi gave minutes) or\nestimated (with a reason). No timer at all when neither is possible.",
+        "properties": {
+          "low": {
+            "description": "Minutes, lower end",
+            "maximum": 180,
+            "minimum": 1,
+            "title": "Low",
+            "type": "integer"
+          },
+          "high": {
+            "description": "Minutes, upper end (== low for one value)",
+            "maximum": 180,
+            "minimum": 1,
+            "title": "High",
+            "type": "integer"
+          },
+          "label": {
+            "$ref": "#/$defs/FlagLabel",
+            "description": "said or estimated, never missing"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Dadi's words (said) or why this estimate",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "low",
+          "high",
+          "label"
+        ],
+        "title": "Timer",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "recipe_id": {
+        "title": "Recipe Id",
+        "type": "string"
+      },
+      "title": {
+        "title": "Title",
+        "type": "string"
+      },
+      "status": {
+        "$ref": "#/$defs/Status"
+      },
+      "video_key": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Video Key"
+      },
+      "transcript_key": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transcript Key"
+      },
+      "video_url": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Presigned GET URL, filled by the API",
+        "title": "Video Url"
+      },
+      "cook_note": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Cook Note"
+      },
+      "steps": {
+        "items": {
+          "$ref": "#/$defs/Step"
+        },
+        "title": "Steps",
+        "type": "array"
+      },
+      "flags": {
+        "items": {
+          "$ref": "#/$defs/Flag"
+        },
+        "title": "Flags",
+        "type": "array"
+      },
+      "ask_dadi": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Ask Dadi",
+        "type": "array"
+      },
+      "dadi_answers": {
+        "items": {
+          "$ref": "#/$defs/DadiAnswer"
+        },
+        "title": "Dadi Answers",
+        "type": "array"
+      },
+      "created_at": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Unix seconds when the recipe was created",
+        "title": "Created At"
+      }
+    },
+    "required": [
+      "recipe_id",
+      "title",
+      "status"
+    ],
+    "title": "Recipe",
+    "type": "object"
+  },
+  "AskRequest": {
+    "properties": {
+      "question": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Typed question",
+        "title": "Question"
+      },
+      "audio_key": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "S3 key of a recorded voice question",
+        "title": "Audio Key"
+      }
+    },
+    "title": "AskRequest",
+    "type": "object"
+  },
+  "AskResponse": {
+    "properties": {
+      "answer": {
+        "description": "One line, at most 20 words, Hinglish",
+        "title": "Answer",
+        "type": "string"
+      },
+      "step_n": {
+        "title": "Step N",
+        "type": "integer"
+      },
+      "start": {
+        "title": "Start",
+        "type": "number"
+      },
+      "end": {
+        "title": "End",
+        "type": "number"
+      },
+      "grounded": {
+        "default": true,
+        "description": "False = not in the video; the answer says so and the question goes to Ask Dadi",
+        "title": "Grounded",
+        "type": "boolean"
+      },
+      "evidence": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Where the answer comes from, e.g. 'Dadi ne 1:23 pe bola: \"...\"'",
+        "title": "Evidence"
+      },
+      "evidence_time": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Seconds into the video of the evidence",
+        "title": "Evidence Time"
+      }
+    },
+    "required": [
+      "answer",
+      "step_n",
+      "start",
+      "end"
+    ],
+    "title": "AskResponse",
+    "type": "object"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "jobName": "r_gajar_demo",
+  "status": "COMPLETED",
+  "note": "Hand-written sample in Amazon Transcribe batch output format (results.items with start_time/end_time). Replace with the real transcript once the demo video is recorded.",
+  "results": {
+    "transcripts": [
+      {
+        "transcript": "lal wali gajar lena moti kaddukas karna. ab ghee itna daalo andaaz se. gajar daalo aur jab tak khushboo na aaye chalate raho. bas ab doodh daalo itna. cheeni thodi aur khoya. elaichi andaaz se."
+      }
+    ],
+    "items": [
+      {"type": "pronunciation", "start_time": "2.10", "end_time": "2.40", "alternatives": [{"content": "lal", "confidence": "0.98"}]},
+      {"type": "pronunciation", "start_time": "2.40", "end_time": "2.75", "alternatives": [{"content": "wali", "confidence": "0.95"}]},
+      {"type": "pronunciation", "start_time": "2.75", "end_time": "3.20", "alternatives": [{"content": "gajar", "confidence": "0.97"}]},
+      {"type": "pronunciation", "start_time": "3.20", "end_time": "3.60", "alternatives": [{"content": "lena", "confidence": "0.96"}]},
+      {"type": "pronunciation", "start_time": "4.00", "end_time": "4.35", "alternatives": [{"content": "moti", "confidence": "0.93"}]},
+      {"type": "pronunciation", "start_time": "4.35", "end_time": "5.00", "alternatives": [{"content": "kaddukas", "confidence": "0.81"}]},
+      {"type": "pronunciation", "start_time": "5.00", "end_time": "5.50", "alternatives": [{"content": "karna", "confidence": "0.97"}]},
+      {"type": "punctuation", "alternatives": [{"content": ".", "confidence": "0.0"}]},
+      {"type": "pronunciation", "start_time": "29.40", "end_time": "29.60", "alternatives": [{"content": "ab", "confidence": "0.99"}]},
+      {"type": "pronunciation", "start_time": "29.60", "end_time": "30.00", "alternatives": [{"content": "ghee", "confidence": "0.94"}]},
+      {"type": "pronunciation", "start_time": "30.00", "end_time": "30.40", "alternatives": [{"content": "itna", "confidence": "0.96"}]},
+      {"type": "pronunciation", "start_time": "30.40", "end_time": "30.90", "alternatives": [{"content": "daalo", "confidence": "0.97"}]},
+      {"type": "pronunciation", "start_time": "31.20", "end_time": "31.70", "alternatives": [{"content": "andaaz", "confidence": "0.88"}]},
+      {"type": "pronunciation", "start_time": "31.70", "end_time": "31.90", "alternatives": [{"content": "se", "confidence": "0.99"}]},
+      {"type": "punctuation", "alternatives": [{"content": ".", "confidence": "0.0"}]},
+      {"type": "pronunciation", "start_time": "42.00", "end_time": "42.40", "alternatives": [{"content": "gajar", "confidence": "0.97"}]},
+      {"type": "pronunciation", "start_time": "42.40", "end_time": "42.80", "alternatives": [{"content": "daalo", "confidence": "0.97"}]},
+      {"type": "pronunciation", "start_time": "42.80", "end_time": "43.00", "alternatives": [{"content": "aur", "confidence": "0.99"}]},
+      {"type": "pronunciation", "start_time": "55.10", "end_time": "55.40", "alternatives": [{"content": "jab", "confidence": "0.98"}]},
+      {"type": "pronunciation", "start_time": "55.40", "end_time": "55.70", "alternatives": [{"content": "tak", "confidence": "0.98"}]},
+      {"type": "pronunciation", "start_time": "55.70", "end_time": "56.30", "alternatives": [{"content": "khushboo", "confidence": "0.90"}]},
+      {"type": "pronunciation", "start_time": "56.30", "end_time": "56.50", "alternatives": [{"content": "na", "confidence": "0.99"}]},
+      {"type": "pronunciation", "start_time": "56.50", "end_time": "56.80", "alternatives": [{"content": "aaye", "confidence": "0.95"}]},
+      {"type": "pronunciation", "start_time": "57.00", "end_time": "57.50", "alternatives": [{"content": "chalate", "confidence": "0.92"}]},
+      {"type": "pronunciation", "start_time": "57.50", "end_time": "57.80", "alternatives": [{"content": "raho", "confidence": "0.96"}]},
+      {"type": "punctuation", "alternatives": [{"content": ".", "confidence": "0.0"}]},
+      {"type": "pronunciation", "start_time": "78.60", "end_time": "78.90", "alternatives": [{"content": "bas", "confidence": "0.98"}]},
+      {"type": "pronunciation", "start_time": "79.00", "end_time": "79.20", "alternatives": [{"content": "ab", "confidence": "0.99"}]},
+      {"type": "pronunciation", "start_time": "79.20", "end_time": "79.60", "alternatives": [{"content": "doodh", "confidence": "0.95"}]},
+      {"type": "pronunciation", "start_time": "79.60", "end_time": "80.00", "alternatives": [{"content": "daalo", "confidence": "0.97"}]},
+      {"type": "pronunciation", "start_time": "80.10", "end_time": "80.50", "alternatives": [{"content": "itna", "confidence": "0.96"}]},
+      {"type": "punctuation", "alternatives": [{"content": ".", "confidence": "0.0"}]},
+      {"type": "pronunciation", "start_time": "113.20", "end_time": "113.60", "alternatives": [{"content": "cheeni", "confidence": "0.93"}]},
+      {"type": "pronunciation", "start_time": "113.60", "end_time": "114.00", "alternatives": [{"content": "thodi", "confidence": "0.94"}]},
+      {"type": "pronunciation", "start_time": "114.00", "end_time": "114.20", "alternatives": [{"content": "aur", "confidence": "0.99"}]},
+      {"type": "pronunciation", "start_time": "114.20", "end_time": "114.70", "alternatives": [{"content": "khoya", "confidence": "0.89"}]},
+      {"type": "punctuation", "alternatives": [{"content": ".", "confidence": "0.0"}]},
+      {"type": "pronunciation", "start_time": "142.60", "end_time": "143.00", "alternatives": [{"content": "elaichi", "confidence": "0.86"}]},
+      {"type": "pronunciation", "start_time": "143.00", "end_time": "143.50", "alternatives": [{"content": "andaaz", "confidence": "0.88"}]},
+      {"type": "pronunciation", "start_time": "143.50", "end_time": "143.70", "alternatives": [{"content": "se", "confidence": "0.99"}]},
+      {"type": "punctuation", "alternatives": [{"content": ".", "confidence": "0.0"}]}
+    ]
+  }
+}
