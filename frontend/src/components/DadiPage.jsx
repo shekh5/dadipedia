@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dadiAnswer, getRecipe } from "../api.js";
 import { recordAudio } from "../hooks.js";
 
@@ -50,6 +50,8 @@ function Question({ id, question, onDone }) {
   const [state, setState] = useState("idle"); // idle | recording | sending
   const [rec, setRec] = useState(null);
   const [error, setError] = useState("");
+  const recording = useRef(null);
+  useEffect(() => () => recording.current?.abort(), []);
 
   async function send(payload) {
     setState("sending");
@@ -64,26 +66,34 @@ function Question({ id, question, onDone }) {
 
   async function toggleMic() {
     if (state === "recording") return rec?.stop();
+    if (state !== "idle") return;
+    setState("requesting");
+    setError("");
+    const controller = new AbortController();
+    recording.current = controller;
     try {
-      const r = await recordAudio(20000);
+      const r = await recordAudio(20000, controller.signal);
       setRec(r);
       setState("recording");
       const blob = await r.done;
+      controller.signal.throwIfAborted();
       await send({ blob });
-    } catch {
-      setError("Mic nahi mila. Likh dijiye.");
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error.message.includes("WebM") ? error.message : "Mic nahi mila. Likh dijiye.");
       setState("idle");
+    } finally {
+      recording.current = null;
     }
   }
 
   return (
     <div className="card dadi-q">
       <p className="dadi-question">{question}</p>
-      <button className={`dadi-mic ${state === "recording" ? "on" : ""}`} onClick={toggleMic} disabled={state === "sending"}>
-        {state === "recording" ? "⏹ Bas, ho gaya" : state === "sending" ? "Sun rahe hain…" : "🎤 Bolkar batao"}
+      <button className={`dadi-mic ${state === "recording" ? "on" : ""}`} onClick={toggleMic} disabled={state === "sending" || state === "requesting"}>
+        {state === "recording" ? "⏹ Bas, ho gaya" : state === "sending" ? "Sun rahe hain…" : state === "requesting" ? "Mic permission…" : "🎤 Bolkar batao"}
       </button>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send({ text: text.trim() }); }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="ya yahan likho, jaise: ek katori" disabled={state !== "idle"} />
+        <input aria-label={`Answer: ${question}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="ya yahan likho, jaise: ek katori" disabled={state !== "idle"} />
         <button className="primary" disabled={state !== "idle" || !text.trim()}>Bhejo</button>
       </form>
       {error && <p className="error">{error}</p>}

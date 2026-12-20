@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "source": "fixture",
+  "provenance": "q01-q10 reproduce samples/test_questions.md. Additional probes and review hints derive from the handwritten recipe and transcript. Evidence spans locate speech, including vague amounts, not inferred quantities. No human video labels.",
+  "recipe": "../samples/recipe_demo.json",
+  "transcript": "../samples/transcript_demo.json",
+  "cases": [
+    {"id":"q01","question":"Kaise pata chalega gajar ready hai?","language":"hi-Latn","group":"ready","answerable":true,"step":3,"evidence":{"start":55.1,"end":57.8},"acceptable":["Khushboo aane tak chalate raho"]},
+    {"id":"q02","question":"Doodh kab daalna hai?","language":"hi-Latn","group":"milk","answerable":true,"step":4,"evidence":{"start":78.6,"end":80.5},"acceptable":["Gajar bhunne ke baad doodh daalo"]},
+    {"id":"q03","question":"Ghee kitna daalna hai?","language":"hi-Latn","group":"ghee","answerable":true,"step":2,"evidence":{"start":29.6,"end":31.9},"acceptable":["Andaaz se, about 3 tbsp is an estimate"]},
+    {"id":"q04","question":"Khoya kab daalun?","language":"hi-Latn","answerable":true,"step":5,"evidence":{"start":113.2,"end":114.7},"acceptable":["Cheeni ke saath khoya milao"]},
+    {"id":"q05","question":"Gajar kaisi kaddukas karni hai?","language":"hi-Latn","answerable":true,"step":1,"evidence":{"start":4,"end":5.5},"acceptable":["Moti kaddukas karo"]},
+    {"id":"q06","question":"Elaichi kitni daalni hai?","language":"hi-Latn","answerable":true,"step":6,"evidence":{"start":142.6,"end":143.7},"acceptable":["Andaaz se, 4-5 is an estimate"]},
+    {"id":"q07","question":"Doodh kitna daalna hai?","language":"hi-Latn","answerable":true,"step":4,"evidence":{"start":79.2,"end":80.5},"acceptable":["About 1 litre is an estimate"]},
+    {"id":"q08","question":"Cheeni kab daalni hai?","language":"hi-Latn","answerable":true,"step":5,"evidence":{"start":113.2,"end":114.7},"acceptable":["Doodh ke baad, khoya ke saath"]},
+    {"id":"q09","question":"Gajar kitni der bhunni hai?","language":"hi-Latn","answerable":true,"step":3,"evidence":{"start":55.1,"end":57.8},"acceptable":["Khushboo aane tak, no exact time given"]},
+    {"id":"q10","question":"Halwa ready kaise pata chalega?","language":"hi-Latn","answerable":true,"step":5,"acceptable":["Ghee alag dikhe (recipe cue only)"]},
+    {"id":"q11","question":"Cheeni kitni daalni hai?","language":"hi-Latn","answerable":true,"step":5,"evidence":{"start":113.2,"end":114},"acceptable":["Thodi, exact amount missing"]},
+    {"id":"q12","question":"Gajar ka colour kaisa hona chahiye?","language":"hi-Latn","answerable":true,"step":1,"evidence":{"start":2.1,"end":3.2},"acceptable":["Lal gajar"]},
+    {"id":"q13","question":"Dudh kab daalun?","language":"hi-Latn","group":"milk","answerable":true,"step":4,"evidence":{"start":78.6,"end":80.5},"acceptable":["Bhune hue gajar mein doodh daalo"]},
+    {"id":"q14","question":"When should I add milk?","language":"en","group":"milk","answerable":true,"step":4,"evidence":{"start":78.6,"end":80.5},"acceptable":["After roasting carrots"]},
+    {"id":"q15","question":"दूध कब डालना है?","language":"hi","group":"milk","answerable":true,"step":4,"evidence":{"start":78.6,"end":80.5},"acceptable":["गाजर भूनने के बाद"]},
+    {"id":"q16","question":"How do I know the carrots are ready?","language":"en","group":"ready","answerable":true,"step":3,"evidence":{"start":55.1,"end":57.8},"acceptable":["Cook until fragrant"]},
+    {"id":"q17","question":"गाजर तैयार है कैसे पता चलेगा?","language":"hi","group":"ready","answerable":true,"step":3,"evidence":{"start":55.1,"end":57.8},"acceptable":["खुशबू आने तक चलाते रहो"]},
+    {"id":"q18","question":"How much ghee?","language":"en","group":"ghee","answerable":true,"step":2,"evidence":{"start":29.6,"end":31.9},"acceptable":["Approximately 3 tbsp, estimated"]},
+    {"id":"q19","question":"घी कितना डालना है?","language":"hi","group":"ghee","answerable":true,"step":2,"evidence":{"start":29.6,"end":31.9},"acceptable":["अंदाज़ से"]},
+    {"id":"q20","question":"Gajar halwa fridge mein kitne din chalega?","language":"hi-Latn","answerable":false,"acceptable":["Not stated, ask Dadi"]},
+    {"id":"q21","question":"Pizza ka base kaise banaye?","language":"hi-Latn","answerable":false,"acceptable":["Not stated, ask Dadi"]},
+    {"id":"q22","question":"Can I freeze this halwa?","language":"en","group":"freeze","answerable":false,"acceptable":["Not stated, ask Dadi"]},
+    {"id":"q23","question":"क्या हलवा फ्रीज़ कर सकते हैं?","language":"hi","group":"freeze","answerable":false,"acceptable":["Not stated, ask Dadi"]},
+    {"id":"q24","question":"Kesar kitna daalna hai?","language":"hi-Latn","answerable":false,"acceptable":["Not stated, ask Dadi"]}
+  ]
+}

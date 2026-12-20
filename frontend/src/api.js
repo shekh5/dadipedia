@@ -14,37 +14,53 @@ async function call(path, options = {}) {
   if (!res.ok) {
     let detail = res.statusText;
     try { detail = (await res.json()).detail || detail; } catch { /* not JSON */ }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 }
 
 // PUT a file to a presigned S3 URL with progress (fetch has no upload progress, XHR does).
-export function putToS3(url, file, contentType, onProgress) {
+export function putToS3(url, file, contentType, onProgress, signal) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
     const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    const cleanup = () => signal?.removeEventListener("abort", abort);
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Type", contentType);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(`Upload failed: ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("Upload failed (network or S3 CORS)"));
+    xhr.onload = () => { cleanup(); xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed: ${xhr.status}`)); };
+    xhr.onerror = () => { cleanup(); reject(new Error("Upload failed (network or S3 CORS)")); };
+    xhr.onabort = () => { cleanup(); reject(new DOMException("Upload cancelled", "AbortError")); };
+    signal?.addEventListener("abort", abort, { once: true });
     xhr.send(file);
   });
 }
 
-export async function createAndUpload({ title, cookNote, file }, onProgress) {
+export async function createAndUpload({ title, cookNote, file }, onProgress, signal) {
   if (USE_MOCK) {
+    for (let p = 0; p <= 1; p += 0.25) {
+      signal?.throwIfAborted();
+      onProgress(p);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    signal?.throwIfAborted();
+    if (mockVideoUrl) URL.revokeObjectURL(mockVideoUrl);
     mockVideoUrl = URL.createObjectURL(file);
-    for (let p = 0; p <= 1; p += 0.25) { onProgress(p); await new Promise((r) => setTimeout(r, 150)); }
     return mockRecipe.recipe_id;
   }
   // The backend signs the upload URL for video/mp4, so the PUT must send exactly that.
   const { recipe_id, upload_url } = await call("/recipes", {
     method: "POST",
+    signal,
     body: JSON.stringify({ title, cook_note: cookNote || null }),
   });
-  await putToS3(upload_url, file, "video/mp4", onProgress);
-  await call(`/recipes/${recipe_id}/process`, { method: "POST" });
+  await putToS3(upload_url, file, "video/mp4", onProgress, signal);
+  signal?.throwIfAborted();
+  // Once processing is requested it may continue on the server even if the page closes.
+  await call(`/recipes/${recipe_id}/process`, { method: "POST", signal });
   return recipe_id;
 }
 
@@ -59,7 +75,10 @@ export async function listRecipes() {
 }
 
 export async function getRecipe(id) {
-  if (USE_MOCK) return { ...mock, flags: mock.flags.map((f) => ({ ...f })), ask_dadi: [...mock.ask_dadi], video_url: mockVideoUrl || import.meta.env.VITE_MOCK_VIDEO_URL || "" };
+  if (USE_MOCK) {
+    if (id !== mock.recipe_id) throw Object.assign(new Error("Recipe not found"), { status: 404 });
+    return { ...mock, flags: mock.flags.map((f) => ({ ...f })), ask_dadi: [...mock.ask_dadi], video_url: mockVideoUrl || import.meta.env.VITE_MOCK_VIDEO_URL || "" };
+  }
   return call(`/recipes/${id}`);
 }
 
@@ -68,6 +87,12 @@ const mock = { ...mockRecipe, ask_dadi: [...(mockRecipe.ask_dadi || [])], flags:
 
 function mockAsk(question) {
   const q = question.toLowerCase();
+  const later = mock.flags.find(f =>
+    f.reason?.startsWith("Dadi ne baad mein bataya") &&
+    /\b(kitn[aei]|how much|how many)\b/.test(q) &&
+    f.phrase.toLowerCase().split(/\s+/).some(word => word.length > 2 && q.includes(word)));
+  if (later) return { answer: later.value, step_n: later.step_n, start: later.time, end: later.time + 6,
+    grounded: true, evidence: later.reason, evidence_time: null, question };
   const words = (s) => s.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
   const step = mock.steps.find((s) => words(`${s.title} ${s.dadi_quote} ${s.look_for.join(" ")}`).some((w) => q.includes(w)));
   if (!step && !words(mock.title).some((w) => q.includes(w))) {
@@ -103,6 +128,7 @@ export async function ask(id, question) {
 }
 
 async function uploadAudio(blob) {
+  if (!blob.type.startsWith("audio/webm")) throw new Error("Voice recording needs WebM support. Type your question instead.");
   // The backend signs the audio upload URL for audio/webm.
   const { audio_key, upload_url } = await call("/audio-url", { method: "POST" });
   await putToS3(upload_url, blob, "audio/webm");

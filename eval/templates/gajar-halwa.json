@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "source": "human",
+  "provenance": "",
+  "rights": null,
+  "video": "gajar-halwa.mp4",
+  "duration": null,
+  "recipe": "recipe.json",
+  "transcript": "transcript.json",
+  "reference_steps": [
+    {
+      "start": null,
+      "end": null
+    }
+  ],
+  "cases": [
+    {
+      "id": "q01",
+      "language": "hi-Latn",
+      "question": "Gajar kitni der bhunni hai?",
+      "answerable": null,
+      "step": null,
+      "evidence": {
+        "start": null,
+        "end": null
+      },
+      "acceptable": []
+    }
+  ]
+}

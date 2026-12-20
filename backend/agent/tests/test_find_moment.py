@@ -102,7 +102,8 @@ def test_said_flag_answer():
     r = RECIPE.model_copy(deep=True)
     r.flags[0].label, r.flags[0].value, r.flags[0].reason = FlagLabel.said, "2 chammach", None
     resp, _ = answer_question(r, "Ghee kitna?", None)
-    assert resp.answer == "Dadi ne bataya: 2 chammach."
+    assert "Kitna: 2 chammach" in resp.answer and "Dadi ne bataya" in resp.answer
+    assert resp.answer.startswith("Kab: ")  # when (the step) + how much
 
 
 # ---------- LLM path ----------
@@ -219,10 +220,64 @@ def test_llm_evidence_uses_chunk_time():
     resp, _ = answer_question(RECIPE, "Doodh kab daalna hai?",
                               lambda s, u: AskDraft(step_n=4, chunk=1, answer="Ab doodh daalo.", evidence="bas ab doodh daalo"),
                               chunks)
-    assert resp.evidence == 'Dadi ne 1:19 pe bola: "bas ab doodh daalo"' and resp.evidence_time == 79.0
+    assert resp.evidence.startswith('Dadi ne 1:19 pe bola: "bas ab doodh daalo"')
+    assert resp.evidence_time == 79.0
+    assert "Andaaz ki wajah:" in resp.evidence and "cook note:" in resp.evidence
 
 
 def test_how_many_days_is_not_an_amount_question():
     asker = fake_asker(step_n=3)
     _, method = answer_question(RECIPE, "Gajar halwa fridge mein kitne din chalega?", asker)
     assert method != "amount" and asker.calls  # goes to the model, which can refuse
+
+
+# ---------- kab + kitna answers ----------
+
+def _said(phrase, value, step_n, t):
+    return Flag(phrase=phrase, time=t, step_n=step_n, label=FlagLabel.said, value=value)
+
+
+def test_kitna_answer_says_when_and_how_much():
+    r = RECIPE.model_copy(deep=True)
+    r.flags = [_said("cheeni 1 cup", "1 cup", 5, r.steps[4].start + 2)]
+    resp, method = answer_question(r, "Cheeni kitni daalni hai?", None)
+    assert method == "amount"
+    assert resp.answer.startswith(f"Kab: {r.steps[4].title}.")
+    assert "Kitna: 1 cup cheeni, Dadi ne bataya." in resp.answer
+    check_contract(resp)
+
+
+def test_ingredient_added_twice_lists_both_times():
+    r = RECIPE.model_copy(deep=True)
+    r.flags = [_said("ghee 4 chammach", "4 chammach", 2, r.steps[1].start + 1),
+               _said("ghee 2 chammach", "2 chammach", 6, r.steps[5].start + 1)]
+    resp, _ = answer_question(r, "Ghee kitna daalna hai?", None)
+    assert "do baar" in resp.answer and "4 chammach" in resp.answer and "2 chammach" in resp.answer
+    assert resp.step_n == 2  # the clip starts at the first time
+    check_contract(resp)
+
+
+def test_kab_answer_from_llm_gets_amount_from_flags_not_the_model():
+    r = RECIPE.model_copy(deep=True)
+    r.flags = [_said("doodh 2 cup", "2 cup", 4, r.steps[3].start + 1)]
+    resp, method = answer_question(r, "Doodh kab daalna hai?", fake_asker(step_n=4, answer="Gajar naram hone ke baad daalo."))
+    assert method == "llm"
+    assert resp.answer.startswith("Gajar naram hone ke baad daalo") and "Kitna: 2 cup doodh, Dadi ne bataya." in resp.answer
+    check_contract(resp)
+
+
+def test_kab_answer_is_not_padded_when_amount_already_there_or_unknown():
+    r = RECIPE.model_copy(deep=True)
+    r.flags = [_said("doodh 2 cup", "2 cup", 4, r.steps[3].start + 1)]
+    resp, _ = answer_question(r, "Doodh kab daalna hai?", fake_asker(step_n=4, answer="Gajar naram ho to 2 cup doodh daalo."))
+    assert resp.answer.count("2 cup") == 1
+    resp, _ = answer_question(r, "Khoya kab daalun?", fake_asker(step_n=5, answer="Doodh sookhne ke baad khoya daalo."))
+    assert "Kitna" not in resp.answer  # no flag for khoya: never invent an amount
+
+
+def test_ready_question_gets_no_amount_appended():
+    r = RECIPE.model_copy(deep=True)
+    r.flags = [Flag(phrase="gajar thoda soft", time=r.steps[2].start + 1, step_n=3, label=FlagLabel.estimated,
+                    value="10 min", reason="bhunne ka time")]
+    resp, _ = answer_question(r, "Kaise pata chalega gajar ready hai?", fake_asker(step_n=3, answer="Gajar thoda soft ho jaye."))
+    assert "Kitna" not in resp.answer
