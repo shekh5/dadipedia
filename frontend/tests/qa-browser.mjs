@@ -219,9 +219,18 @@ function browserHelpers() {
   }});
   window.webkitSpeechRecognition = window.SpeechRecognition = class {
     start(){window.recognition=this;}
-    stop(){this.onend?.();}
+    stop(){this.stopped=true;this.onend?.();}
   };
   window.emitSpeech = text => recognition.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]});
+  window.recordViaFallback = async () => {
+    const previous = window.recognition;
+    click(".askbox .mic");
+    await wait(80);
+    await until(()=>$(".askbox .mic.on") || $(".askbox .error"),"Mic did not start");
+    if(window.recognition!==previous && window.recognition?.continuous===false){
+      recognition.onerror({error:"network"});recognition.onend();
+    }
+  };
   Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.copied=text;}}});
 }
 try {
@@ -245,7 +254,90 @@ try {
     await until(()=>!video.seeking && video.readyState>=2,"Frame seek failed");
     return {duration:video.duration,width:video.videoWidth,time:video.currentTime};
   });
-  if (process.env.QA_EXTENDED === "1") {
+  if (process.env.QA_MERGE === "1") {
+    await navigate("api","#/r/r_mock_01");
+    await test("festive recipe renders with video, steps, and accessible switch",async()=>{
+      await until(()=>$(".player video")?.readyState>=2,"Media not ready");
+      check($(".brand-text") && all(".step").length===5,"New theme or recipe missing");
+      const box=$(".voice-toggle input").getBoundingClientRect();
+      check(box.width<=30&&box.height<=30,"Oversized switch");
+      check(parseFloat(getComputedStyle($(".badge")).columnGap)>0,"Badge gap missing");
+    });
+    await test("browser speech permission denial is explicit",async()=>{
+      click(".askbox .mic");await until(()=>recognition?.continuous===false,"Live recognition absent");
+      recognition.onerror({error:"not-allowed"});recognition.onend();
+      await until(()=>$(".askbox .error")&&!$(".askbox input").disabled,"Denied mic did not recover");
+      check($(".askbox .error").textContent.includes("permission"),"Wrong denial message");
+    });
+    await test("live interim text, wake-word stripping, voice answer before clip",async()=>{
+      const v=$(".player video");
+      const speakOriginal=speechSynthesis.speak;
+      speechSynthesis.speak=u=>{window.pendingUtterance=u;say.push(u.text);};
+      await v.play();click(".askbox .mic");
+      await until(()=>v.paused&&$(".askbox.hearing"),"Mic failed to pause playback");
+      recognition.onresult({resultIndex:0,results:[Object.assign([{transcript:"Dadi, supp"}],{isFinal:false})]});
+      await until(()=>$(".askbox input").value==="Dadi, supp","Interim words absent");
+      emitSpeech("Dadi, supported");recognition.onend();
+      await until(()=>window.pendingUtterance?.text==="Controlled answer","Voice answer not spoken");
+      check(v.paused && $(".answer").innerText.includes("supported"),"Played before speech finished");
+      window.pendingUtterance.onend();
+      await until(()=>!v.seeking&&!v.paused&&v.currentTime>=54,"Answer clip did not play after speech");
+      check(v.currentTime<55.5,"Incorrect clip start");
+      v.pause();speechSynthesis.speak=speakOriginal;
+    });
+    await test("later Dadi reply and refusal never auto-play a video clip",async()=>{
+      const v=$(".player video");v.pause();
+      const submit=async q=>{fill(".askbox input",q);await wait(60);click(".askbox form .primary");await until(()=>$(".askbox input").disabled,"Request did not start");await until(()=>!$(".askbox input").disabled,"Request stuck");};
+      await submit("later");await until(()=>$(".answer-text")?.textContent==="Later answer","Later reply missing");
+      check(v.paused&&!$(".answer .evidence"),"Later reply linked to a video");
+      await submit("unsupported");await until(()=>$(".answer.refused"),"Refusal missing");
+      check(v.paused&&!$(".answer .evidence"),"Refusal played a video");
+    });
+    await test("live service failure falls back to WebM and the API voice path",async()=>{
+      await recordViaFallback();
+      await until(()=>$(".askbox .mic.on")&&$(".askbox").textContent.includes("Recording"),"Recording fallback missing");
+      await wait(300);click(".askbox .mic");
+      await until(()=>!$(".askbox input").disabled&&$(".answer-text")?.textContent==="Controlled answer","Voice request stuck");
+    });
+    await test("fallback microphone cleanup on recipe navigation",async()=>{
+      const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia=async(...args)=>{window.mergeStream=await original(...args);return mergeStream;};
+      click(".askbox .mic");await until(()=>window.mergeStream&&$(".askbox .mic.on"),"Recording did not start");
+      click(".back");await until(()=>$(".recipe-card"),"Leaving recipe failed");
+      await until(()=>mergeStream.getTracks().every(t=>t.readyState==="ended"),"Microphone leaked");
+      navigator.mediaDevices.getUserMedia=original;
+      click(".recipe-card");await until(()=>$(".step-main"),"Recipe did not reopen");
+    });
+    await test("hands-free mode prevents overlapping mic and plays commands",async()=>{
+      const v=$(".player video");
+      click(".handsfree button");await until(()=>$(".askbox .mic").disabled&&recognition?.continuous,"Mic busy state unavailable");
+      await wait(950);emitSpeech("Dadi, agla step");await until(()=>$(".step.active")&&!v.paused,"Next command stuck");
+      await wait(950);emitSpeech("Dadi, ruko");await until(()=>v.paused,"Stop command failed");
+      click(".handsfree button");await until(()=>!$(".askbox .mic").disabled,"Mic remains disabled");
+    });
+    await test("step seek/pause and manual highlight survive voice cancellation",async()=>{
+      const v=$(".player video");await until(()=>v.readyState>=2,"Media unavailable");
+      all(".step-main")[1].click();await until(()=>!v.seeking&&!v.paused,"Step did not play");
+      check(Math.abs(v.currentTime-28.5)<1,"Wrong step start");
+      v.playbackRate=8;await until(()=>v.paused,"Clip didn't stop");check(Math.abs(v.currentTime-52)<.75,"Wrong stop");
+      v.currentTime=35;await until(()=>!v.seeking&&$(".step.active")===all(".step")[1],"Highlight did not follow manual seek");
+    });
+    for(const [w,h] of [[390,844],[768,1024],[1280,800],[1920,1080]]){
+      await screenshot("merged-recipe-"+w,w,h);
+      await test("merged recipe responsive "+w,()=>check(document.documentElement.scrollWidth<=innerWidth+1,"Recipe overflow"));
+      await evaluate(()=>$(".step:nth-child(2) .step-main").scrollIntoView({block:"start"}));
+      await sleep(300);
+      await test("merged sticky player "+w,()=>{
+        const player=$(".player").getBoundingClientRect(),step=$(".step:nth-child(2)").getBoundingClientRect();
+        check(getComputedStyle($(".player")).position!=="sticky"||step.top>=player.bottom-2,"Player obscured step");
+      });
+      await evaluate(()=>{location.hash="#/";});await sleep(600);
+      await screenshot("merged-library-"+w,w,h);
+      await test("merged library responsive "+w,()=>check(document.documentElement.scrollWidth<=innerWidth+1,"Library overflow"));
+      await evaluate(()=>click(".recipe-card"));await sleep(600);
+    }
+    if (!audioUploaded) throw new Error("Fallback audio upload bytes not verified");
+  } else if (process.env.QA_EXTENDED === "1") {
     await navigate("mock","#/r/r_mock_01");
     await test("empty video Select Video action",async()=>{
       click(".novideo a");await until(()=>$(".upload"),"Select Video did not navigate");
@@ -283,7 +375,7 @@ try {
     await test("QA recording stops when leaving recipe",async()=>{
       const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia=async(...args)=>{window.qaStream=await original(...args);return qaStream;};
-      click(".askbox .mic");await until(()=>$(".askbox .mic.on"),"QA recorder did not start");
+      await recordViaFallback();await until(()=>window.qaStream&&$(".askbox .mic.on"),"QA recorder did not start");
       click(".back");await until(()=>$(".recipe-card"),"Back failed");
       await until(()=>qaStream.getTracks().every(t=>t.readyState==="ended"),"QA mic leaked");
       navigator.mediaDevices.getUserMedia=original;
@@ -434,7 +526,7 @@ try {
     check(say.length>=3,"Read aloud unavailable");
   });
   await test("recorded voice and microphone denial (fake device)",async()=>{
-    click(".askbox .mic"); await until(()=>$(".askbox .mic.on"),"Mic did not record"); await wait(250);
+    await recordViaFallback(); await until(()=>$(".askbox").textContent.includes("Recording"),"Mic did not record"); await wait(250);
     click(".askbox .mic"); await until(()=>!$(".askbox input").disabled,"Voice QA stuck");
     const original=navigator.mediaDevices.getUserMedia;
     navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException("denied","NotAllowedError");};
@@ -546,7 +638,7 @@ try {
     await submit("later"); check(!$(".answer .evidence")&&$(".answer").innerText.includes("Later answer"),"Later reply exposes clip");
   });
   await test("API voice upload and response (fake microphone)",async()=>{
-    click(".askbox .mic");await until(()=>$(".askbox .mic.on"),"Recording didn't start");await wait(300);
+    await recordViaFallback();await until(()=>$(".askbox").textContent.includes("Recording"),"Recording didn't start");await wait(300);
     click(".askbox .mic");await until(()=>!$(".askbox input").disabled,"Voice request did not finish");
     check($(".answer-text").textContent==="Controlled answer","Voice response missing");
   });

@@ -56,6 +56,7 @@ TRANSLATOR: Optional[tr.Translator] = None  # None = Bedrock
 # On Lambda (infra/lambda_handler.py) this is an async self-invoke, because a background task would
 # keep the /process HTTP response open until the whole pipeline finished.
 ASYNC_RUNNER: Optional[Callable[[str, str], None]] = None
+MAX_QUESTION_WORDS = 14  # longer "questions" are background talk, kept out of Ask Dadi
 MAX_ASK_DADI = 8  # model gives <= 3; questions the video couldn't answer are added on top
 
 
@@ -235,20 +236,27 @@ def ask(b: Backend, recipe_id: str, question: str) -> AskResponse:
     recipe = _ready(b, recipe_id)
     resp = fm.find_moment(recipe, question, asker=ASKER, chunks=_chunks(b, recipe))
     if not resp.grounded:
-        _add_ask_dadi(b, recipe, question)
+        if not _add_ask_dadi(b, recipe, question):
+            resp.answer = "Ye video mein nahi hai. Dadi se seedha poochho."
     return resp
 
 
-def _add_ask_dadi(b: Backend, recipe: Recipe, question: str) -> None:
+def _add_ask_dadi(b: Backend, recipe: Recipe, question: str) -> bool:
     """The video didn't answer it, so Dadi should: the question joins the Ask-Dadi list."""
     q = question.strip()
-    if not q or q.lower() in {x.lower() for x in recipe.ask_dadi} or len(recipe.ask_dadi) >= MAX_ASK_DADI:
-        return
+    if q.lower() in {x.lower() for x in recipe.ask_dadi}:
+        return True
+    if not q or len(recipe.ask_dadi) >= MAX_ASK_DADI:
+        return False
+    if len(q.split()) > MAX_QUESTION_WORDS:
+        return False  # a kitchen question is short; a long one is room chatter the mic picked up
     recipe.ask_dadi.append(q)
     try:
         b.put_recipe(recipe)
+        return True
     except Exception:  # the answer matters more than the list; never fail the question over it
         log.exception("could not save ask_dadi for %s", recipe.recipe_id)
+        return False
 
 
 def dadi_answer(b: Backend, recipe_id: str, question: str, text: Optional[str] = None,

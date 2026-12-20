@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from eval.pilot import DraftMeter, inspect_media
+from eval.pilot import DraftMeter, SOURCE, inspect_media, serve_replay
 from eval.pilot_review import grade
 
 
@@ -39,6 +39,18 @@ def test_extraction_meter_caps_physical_requests(tmp_path):
     with pytest.raises(RuntimeError, match="limit"):
         model.before_send(request)
     assert state["extraction_requests"] == 2
+
+
+def test_incomplete_post_merge_replay_is_rejected_before_aws(monkeypatch, tmp_path):
+    dataset = tmp_path / "tuna-salad.json"
+    dataset.write_bytes(SOURCE.read_bytes())
+    folder = tmp_path / "private/tuna-salad"
+    (folder / "post-merge").mkdir(parents=True)
+    (folder / "state.json").write_text("{}")
+    (folder / "post-merge/responses.json").write_text("{}")
+    monkeypatch.setattr("eval.pilot.configure", lambda: pytest.fail("unexpected AWS configuration"))
+    with pytest.raises(ValueError, match="incomplete"):
+        serve_replay(SimpleNamespace(dataset=dataset, post_merge=True))
 
 
 @pytest.mark.parametrize("case,answer,grounded,answerable,expected", [

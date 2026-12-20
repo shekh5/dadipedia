@@ -1,5 +1,13 @@
 # Dadipedia local QA — 20 December 2026
 
+## Final post-merge verification
+
+The merged feature branch passed **206 Python tests** (including regressions for the cost guard and incomplete post-merge replay), **8 Node unit tests**, and the API-connected production build. The earlier merge verification passed 52 full and 21 focused Chromium checks. No production frontend or backend code changed during the fresh live-evaluation pass, so the prior browser results remain applicable. The 24-case offline benchmark reproduced all non-latency metrics, and replay of the ten new model captures reproduced every answer, evidence timestamp and clip with zero AWS requests or legacy-prompt cache hits.
+
+The final authorised AWS run reused the stored Tuna Salad Dip recipe and verified the same transcript and QA inputs. Ten fresh Bedrock sends incurred an estimated $0.015512 in model charges ($0.020512 including a conservative read reserve), with zero uploads, transcriptions or extraction calls. Reference-rule matches changed from 10/10 to 8/10, with two answers ungraded for the omitted can/tin detail. Evidence containment, overlap, timestamp error, refusal and multilingual step agreement remained identical. See the [genuine post-merge comparison](live-evaluation.md#post-merge-live-qa-comparison) for details and limitations. Physical microphone/device checks, independent human grading and fresh extraction quality remain outstanding. The earlier local QA record below is preserved as historical context.
+
+## Earlier frontend QA
+
 Branch: feature/evals-and-frontend. Git HEAD: 67b4ae2. The working tree also contains the previously implemented evaluation and timestamp changes. This QA pass preserves that work.
 
 ## Results

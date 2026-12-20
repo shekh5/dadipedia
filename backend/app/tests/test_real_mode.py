@@ -215,6 +215,15 @@ def test_question_not_in_video_goes_to_ask_dadi(aws, client):
     assert len([q for q in client.get(f"/recipes/{rid}").json()["ask_dadi"] if "izza" in q]) == 1
 
 
+
+def test_room_chatter_is_not_added_to_ask_dadi(aws, client):
+    rid = _ready_recipe(client)
+    chatter = "tum log kya bana rahe ho kuch bhi poocho to bana dega apni padhai mein hi website bana raha hai"
+    r = client.post(f"/recipes/{rid}/ask", json={"question": chatter}).json()
+    assert r["grounded"] is False
+    assert chatter not in client.get(f"/recipes/{rid}").json()["ask_dadi"]
+    assert "jod diya" not in r["answer"]
+
 def test_grounded_answer_has_evidence(aws, client):
     rid = _ready_recipe(client)
     r = client.post(f"/recipes/{rid}/ask", json={"question": "Kaise pata chalega gajar ready hai?"}).json()

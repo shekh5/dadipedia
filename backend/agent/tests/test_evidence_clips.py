@@ -43,3 +43,13 @@ def test_later_answer_has_no_video_citation(recipe):
     assert method == "amount" and response.grounded
     assert "baad mein" in response.evidence
     assert response.evidence_time is None
+    assert "Kitna" in response.answer and "1 katori" in response.answer
+
+
+def test_timing_answer_does_not_cite_later_quantity_as_video(recipe):
+    apply_dadi_answer(recipe, "Cheeni kitni?", "ek katori cheeni")
+    response, method = answer_question(
+        recipe, "Cheeni kab daalni hai?",
+        lambda *_: AskDraft(step_n=5, answer="Cheeni aur khoya milao.")
+    )
+    assert method == "llm" and "Kitna" not in response.answer

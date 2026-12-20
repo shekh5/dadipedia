@@ -47,6 +47,8 @@ The [Fruit Salad reference dataset](../eval/fruit-salad.json) contains all ten r
 
 The live report contains genuine model output. The deterministic comparison runs the same processed transcript and recipe with no asker. The earlier 24-case benchmark is on a different handwritten halwa fixture and should be presented separately.
 
+The following original-pilot results and processing records are retained for comparison with the [post-merge live QA](#post-merge-live-qa-comparison).
+
 | Metric | Live (Tuna Salad) | Deterministic (same Tuna Salad) |
 |---|---:|---:|
 | Reference-rule matches | **10/10 graded** (9 answerable + 1 refusal) | 1/3 graded; 2 incorrect, 7 ungraded |
@@ -192,3 +194,33 @@ The last `git ls-files` command should produce no output for private/credential 
 The initial staging-preview dry-run was blocked by the managed read-only .git directory. The read-only git ls-files preview above provides the same intended file inventory without an index lock. Existing user-owned listeners on ports 8000 and IPv6 5173 were left untouched. The pilot server and browser were stopped.
 
 **Readiness:** real recipe retained, model evaluation and targeted browser verification complete; GitHub integration, teammate review and demo recording remain owner-controlled.
+
+## Post-merge live QA comparison
+
+**20 December 2026 • feature/evals-and-frontend • HEAD `671848a`, incoming `e813cc7`, staged merge.** The final merged QA code sent all ten original questions freshly through Strands and Nova Pro (`apac.amazon.nova-pro-v1:0`, Mumbai, temperature 0, maximum 384 output tokens). The named AWS profile authenticated, the existing inference profile was active, the retained DynamoDB recipe was ready, the existing S3 video's size matched, and the downloaded transcript, cooking steps, flags, prompt inputs and local pilot hashes matched the original experiment. The evaluator read the retained inputs once and used the same application `answer_question` path as the prior evaluation. Latency is measured in that function, including genuine inference. Results contain no private storage identifiers or presigned URLs.
+
+| Metric | Original live QA | Post-merge fresh QA |
+|---|---:|---:|
+| Reference-rule matches (all cases) | 10/10 | 8/10 (2 ungraded) |
+| Grounded responses | 9/10 | 9/10 |
+| Full evidence interval coverage | 7/9 (77.8%) | 7/9 (77.8%) |
+| Mean reference overlap | 87.8% | 87.8% |
+| Mean / median absolute timestamp error | 2.849 / 2.695 s | 2.849 / 2.695 s |
+| Correct unsupported-question refusal | 1/1 | 1/1 |
+| Multilingual step agreement | 2/2 | 2/2 |
+| Median / p95 QA latency | 1.110 / 2.945 s | 1.013 / 3.039 s |
+| Bedrock QA input / output tokens | 12,022 / 939 | 12,722 / 945 |
+| Bedrock QA estimated cost | $0.014831 | $0.015512 |
+
+**Observed regression.** Q01 and Q08 return five ounces of tuna but omit the can/tin detail required by the existing reference rules. Those answers match the quantity and are ungraded under the original strict rules. Eight matched among eight graded, with grading coverage of 8/10. Q04 still matches its rule but drops the earlier “light” qualifier for mayonnaise. These wording changes are present in the fresh model drafts before the app's response formatting. Q04 and Q06 still have incomplete evidence intervals, as in the original pilot. Cross-language step agreement remains 2/2 even though the quantity pair loses its container detail. Human correctness, hallucination rate and independently labelled step boundaries remain unavailable. The prompt and grading rules were preserved for a fair comparison; this single small run cannot establish statistical significance or causality. The extraction prompt and code are unchanged by this merge, and no fresh extraction was performed.
+
+**Expenditure.** Ten physical Bedrock sends, zero cache hits, zero retries, zero uploads, zero transcriptions and zero extraction requests. At the same [Mumbai standard on-demand rates](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/ap-south-1/index.json), the measured token cost is $0.015512. Reserving $0.005 for the small read-only AWS checks gives an estimated total of $0.020512, within the authorised $0.10. No infrastructure or paid billing queries were created. Credits and the actual invoice remain unconfirmed. The previous pilot expense remains separately documented above.
+
+The [fresh JSON](../eval/results/tuna-salad/post-merge/report.json), [CSV](../eval/results/tuna-salad/post-merge/predictions.csv) and [readable report](../eval/results/tuna-salad/post-merge/report.md) are retained alongside the untouched [original live results](../eval/results/tuna-salad/live/report.json). The fresh-run command was `python -m eval.post_merge --approve-10-qa-under-10-cents`, which refuses to restart when a run directory exists. For offline reproduction from the local genuine captures, use the commands below. Replay latency is unavailable and should be described separately from the saved live latencies.
+
+```powershell
+.\.venv\Scripts\python.exe -m eval.post_merge --publish-saved
+.\.venv\Scripts\python.exe -m eval.run_eval --dataset eval/tuna-salad.json --replay eval/private/tuna-salad/post-merge/captures --out eval/out/post-merge-replay
+```
+
+For the demo, the new `--post-merge` option on `eval.pilot --serve-replay` uses the ten freshly captured responses, with the existing real recipe and media. The original replay option remains available.

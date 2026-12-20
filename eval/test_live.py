@@ -38,6 +38,27 @@ def test_replay_fails_closed_and_reuses_capture(monkeypatch, tmp_path):
     assert result["predictions"][0]["answer"] == "test output"
 
 
+def test_replay_preserves_pre_merge_prompt_capture(monkeypatch, tmp_path):
+    from backend.agent.find_moment import ASK_SYSTEM_PROMPT
+    from eval.live import WHEN_AMOUNT_PROMPT
+
+    assert WHEN_AMOUNT_PROMPT in ASK_SYSTEM_PROMPT
+    old_prompt = ASK_SYSTEM_PROMPT.replace(WHEN_AMOUNT_PROMPT, "", 1)
+    monkeypatch.setattr(Captures, "invoke", lambda *_: AskDraft(step_n=3, answer="saved"))
+    saved = Captures(tmp_path, 1)
+    saved.inputs = {"fixture": "same"}
+    assert saved(old_prompt, "question").answer == "saved"
+    monkeypatch.setattr(Captures, "invoke", lambda *_: pytest.fail("unexpected model request"))
+    replay = Captures(tmp_path)
+    replay.inputs = saved.inputs
+    assert replay(ASK_SYSTEM_PROMPT, "question").answer == "saved"
+    assert replay.usage["legacy_prompt_hits"] == 1
+    assert replay.usage["aws_requests"] == 0
+    assert replay(ASK_SYSTEM_PROMPT, "different question") is None
+    with pytest.raises(RuntimeError, match="no matching"):
+        replay.check()
+
+
 def test_request_and_retry_caps(tmp_path):
     model = Captures(tmp_path, 2)
     request = SimpleNamespace(body=b"local")
@@ -51,6 +72,20 @@ def test_request_and_retry_caps(tmp_path):
         Captures(tmp_path, 11)
     with pytest.raises(ValueError, match="180"):
         model.prepare(load(DEMO)[0], DEMO, {}, 181)
+
+
+def test_post_merge_budget_includes_previous_usage_and_next_send(tmp_path):
+    from eval.post_merge import BoundedCaptures
+
+    model = BoundedCaptures(tmp_path)
+    request = SimpleNamespace(body=b"local")
+    model.before_send(request)
+    assert json.loads((tmp_path / "usage.json").read_bytes())["aws_requests"] == 1
+    model.sent = False
+    model.usage.update(inputTokens=100000, outputTokens=384)
+    with pytest.raises(RuntimeError, match="budget"):
+        model.before_send(request)
+    assert model.usage["aws_requests"] == 1
 
 
 def test_botocore_send_event_cannot_retry(tmp_path):

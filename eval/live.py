@@ -11,6 +11,12 @@ MODEL = "apac.amazon.nova-pro-v1:0"
 REGION = "ap-south-1"
 MAX_SECONDS = 180
 MAX_OUTPUT = 384
+# The recorded 20 December pilot predates develop's when/amount prompt addition.
+# Only replay may look for the exact earlier prompt hash.
+WHEN_AMOUNT_PROMPT = (
+    'Answer the way Dadi would explain: KAB (when, in cooking terms, e.g. "gajar naram hone ke baad") and, if a flag\n'
+    'gives it, KITNA (how much, e.g. "2 cup, Dadi ne bataya"). Do not write step numbers in the answer.\n'
+)
 
 
 def checked_duration(path: Path, annotated: float):
@@ -86,10 +92,19 @@ class Captures:
 
     def __call__(self, system, user):
         # answer_question catches provider exceptions. Retain failures so the runner can fail closed.
-        key = hashlib.sha256(json.dumps([1, MODEL, REGION, MAX_OUTPUT, self.inputs, system, user],
-                                        sort_keys=True).encode()).hexdigest()
+        def cache_key(prompt):
+            return hashlib.sha256(json.dumps([1, MODEL, REGION, MAX_OUTPUT, self.inputs, prompt, user],
+                                             sort_keys=True).encode()).hexdigest()
+
+        key = cache_key(system)
         file = self.folder / (key + ".json")
         try:
+            if not file.exists() and self.mode == "replay" and WHEN_AMOUNT_PROMPT in system:
+                earlier_key = cache_key(system.replace(WHEN_AMOUNT_PROMPT, "", 1))
+                earlier = self.folder / (earlier_key + ".json")
+                if earlier.exists():
+                    key, file = earlier_key, earlier
+                    self.usage["legacy_prompt_hits"] = self.usage.get("legacy_prompt_hits", 0) + 1
             if file.exists():
                 record = json.loads(file.read_bytes())
                 if record["key"] != key or record["model"] != MODEL:

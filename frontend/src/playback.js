@@ -21,12 +21,14 @@ export function createPlayer(setActive, setError) {
   let playing = null;
   let pending = false;
   let ownSeek = null;
+  let playFailed = false;
 
   function play(video, start, end, step) {
     last = { start, end, step };
     playing = null;
     ownSeek = null;
     pending = false;
+    playFailed = false;
     setError("");
     if (!video) return setError("Video nahi mila. Pehle video chuniye.");
     if (video.error) {
@@ -48,8 +50,9 @@ export function createPlayer(setActive, setError) {
     function failed() {
       if (playing !== clip) return; // a newer click superseded this request
       playing = null;
+      playFailed = true;
       // A rejected play() can arrive before the asynchronous programmatic seek.
-      // Keep its target until seeked so that event cannot dismiss the error.
+      // Keep the recovery action available even if multiple seek events arrive.
       setError("Video play nahi hua. Dobara koshish karein.");
     }
     try {
@@ -68,9 +71,15 @@ export function createPlayer(setActive, setError) {
 
   return {
     play, replay,
+    cancel(video) {
+      playing = null;
+      pending = false;
+      ownSeek = null;
+      video?.pause();
+    },
     loaded(video) {
       if (pending) replay(video);
-      else setError("");
+      else if (!playFailed) setError("");
     },
     mediaError(fallback) {
       pending = fallback && Boolean(playing || pending);
@@ -91,7 +100,7 @@ export function createPlayer(setActive, setError) {
       ownSeek = null;
       if (requested) return;
       playing = null; // a manual seek cancels the previous clip's stop point
-      setError("");
+      if (!playFailed) setError("");
       setActive(steps.find(s => s.start <= t && t < s.end)?.n ?? null);
     },
     tick(video) {

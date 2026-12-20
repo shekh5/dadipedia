@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 610" width="1100" height="610" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#232F3E"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="610" rx="16" fill="#ffffff"/>
+  <text x="550" y="28" text-anchor="middle" font-size="20" font-weight="700" fill="#232F3E">Dadipedia: AWS architecture</text>
+
+  <!-- AWS cloud group -->
+  <rect x="240" y="70" width="840" height="470" rx="14" fill="#F7F9FB" stroke="#232F3E" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="260" y="94" font-size="14" font-weight="700" fill="#232F3E">AWS Cloud · ap-south-1 (Mumbai)</text>
+
+  <!-- User -->
+  <rect x="10" y="270" width="170" height="130" rx="12" fill="#232F3E"/>
+  <text x="95" y="312" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Cook / Family</text>
+  <text x="95" y="336" text-anchor="middle" font-size="12" fill="#D5DBDB">Browser</text>
+  <text x="95" y="356" text-anchor="middle" font-size="12" fill="#D5DBDB">React 19 + Vite</text>
+  <text x="95" y="376" text-anchor="middle" font-size="12" fill="#D5DBDB">Voice: Web Speech API</text>
+
+  <!-- Amplify -->
+  <rect x="270" y="115" width="220" height="80" rx="10" fill="#DD344C"/>
+  <text x="380" y="148" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">AWS Amplify Hosting</text>
+  <text x="380" y="170" text-anchor="middle" font-size="12" fill="#fff">Static React build · HTTPS</text>
+
+  <!-- Lambda -->
+  <rect x="270" y="265" width="220" height="140" rx="10" fill="#ED7100"/>
+  <text x="380" y="295" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">AWS Lambda</text>
+  <text x="380" y="314" text-anchor="middle" font-size="12" fill="#fff">dadipedia-api · Function URL</text>
+  <text x="380" y="340" text-anchor="middle" font-size="12" fill="#fff">FastAPI + Mangum</text>
+  <text x="380" y="360" text-anchor="middle" font-size="12" fill="#fff">Strands Agent</text>
+  <text x="380" y="380" text-anchor="middle" font-size="12" fill="#fff">find_moment · timers · translate</text>
+
+  <!-- Right column services -->
+  <rect x="700" y="100" width="250" height="70" rx="10" fill="#7AA116"/>
+  <text x="825" y="129" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Amazon S3</text>
+  <text x="825" y="150" text-anchor="middle" font-size="12" fill="#fff">videos · transcripts · voice questions</text>
+
+  <rect x="700" y="210" width="250" height="70" rx="10" fill="#01A88D"/>
+  <text x="825" y="239" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Amazon Transcribe</text>
+  <text x="825" y="260" text-anchor="middle" font-size="12" fill="#fff">hi-IN + custom vocab · word timestamps</text>
+
+  <rect x="700" y="320" width="250" height="70" rx="10" fill="#8C4FFF"/>
+  <text x="825" y="349" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Amazon Bedrock</text>
+  <text x="825" y="370" text-anchor="middle" font-size="12" fill="#fff">Nova Pro · structured output</text>
+
+  <rect x="700" y="430" width="250" height="70" rx="10" fill="#4053D6"/>
+  <text x="825" y="459" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Amazon DynamoDB</text>
+  <text x="825" y="480" text-anchor="middle" font-size="12" fill="#fff">andaaz_recipes (on-demand)</text>
+
+  <!-- Arrows: user -->
+  <path d="M95,270 V155 H266" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="103" y="215" font-size="12" fill="#232F3E">1. load app</text>
+
+  <path d="M180,335 H266" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="186" y="326" font-size="12" fill="#232F3E">3. REST</text>
+
+  <path d="M45,270 V48 H825 V96" fill="none" stroke="#232F3E" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="400" y="62" font-size="12" fill="#232F3E">2. presigned PUT / GET: video goes straight to S3, never through the API</text>
+
+  <!-- Arrows: lambda to services -->
+  <path d="M490,300 L696,140" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="560" y="196" font-size="12" fill="#232F3E">presign · JSON</text>
+
+  <path d="M490,320 L696,248" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="560" y="268" font-size="12" fill="#232F3E">4. start job</text>
+
+  <path d="M490,350 L696,355" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="535" y="343" font-size="12" fill="#232F3E">5. steps · flags · answers</text>
+
+  <path d="M490,380 L696,462" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="575" y="445" font-size="12" fill="#232F3E">6. save recipe</text>
+
+  <!-- Transcribe writes transcript to S3 -->
+  <path d="M920,210 V174" fill="none" stroke="#232F3E" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="960" y="195" font-size="12" fill="#232F3E">transcript JSON</text>
+
+  <!-- Lambda async self-invoke -->
+  <path d="M330,405 C330,480 430,480 430,409" fill="none" stroke="#ED7100" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="380" y="500" text-anchor="middle" font-size="12" fill="#ED7100" font-weight="600">async self-invoke: pipeline runs</text>
+  <text x="380" y="516" text-anchor="middle" font-size="12" fill="#ED7100" font-weight="600">without holding the request open</text>
+
+  <!-- Footer -->
+  <text x="550" y="572" text-anchor="middle" font-size="12" fill="#545B64">IAM: least-privilege policies scoped to dadipedia-* resources · Local dev: the same FastAPI app runs under Uvicorn</text>
+  <text x="550" y="592" text-anchor="middle" font-size="12" fill="#545B64">Grounding: the LLM picks step / chunk IDs, code computes clip start / end from Transcribe timestamps</text>
+</svg>

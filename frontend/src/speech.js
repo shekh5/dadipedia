@@ -124,3 +124,44 @@ export function chime() {
     });
   } catch { /* no audio */ }
 }
+
+// One question by voice (the 🎤 button): live words while you speak, sends when you stop.
+// Uses the browser's recogniser (Chrome / Edge), so there is no upload and no Transcribe wait.
+// en-IN writes Hinglish in Roman script ("doodh kab daalna hai"), which matches the recipe text.
+export function listenOnce({ lang = "en-IN", onInterim, onFinal, onError, onEnd }) {
+  if (!SR) return null;
+  stopSpeaking();
+  let rec;
+  try { rec = new SR(); } catch { onError?.("start-failed"); return null; }
+  rec.lang = lang;
+  rec.continuous = false;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  let finalText = "";
+  let ended = false;
+  rec.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finalText += ` ${r[0].transcript}`;
+      else interim += ` ${r[0].transcript}`;
+    }
+    onInterim?.(`${finalText} ${interim}`.replace(/\s+/g, " ").trim());
+  };
+  rec.onerror = (e) => { if (e.error !== "aborted") onError?.(e.error); };
+  rec.onend = () => {
+    if (ended) return;
+    ended = true;
+    const text = finalText.replace(/\s+/g, " ").trim();
+    if (text) onFinal?.(text);
+    onEnd?.(Boolean(text));
+  };
+  try { rec.start(); } catch { onError?.("start-failed"); return null; }
+  return () => { try { rec.stop(); } catch { /* already stopped */ } };
+}
+
+// "Dadi, doodh kab daalun?" typed by the mic button: drop the wake word, keep the question.
+export function stripWake(text) {
+  const m = text.match(WAKE);
+  return (m ? text.slice(m[0].length) : text).trim() || text.trim();
+}

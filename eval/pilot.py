@@ -397,13 +397,16 @@ def serve_replay(args):
     data = Dataset.model_validate_json(args.dataset.read_bytes())
     folder = (args.dataset.parent / data.video).parent
     state = json.loads((folder / "state.json").read_bytes())
-    answers = json.loads((folder / "responses.json").read_bytes())
+    qa_folder = folder / "post-merge" if args.post_merge else folder
+    answers = json.loads((qa_folder / "responses.json").read_bytes())
+    if args.post_merge and set(answers) != {case.question for case in data.cases}:
+        raise ValueError("post-merge capture is incomplete")
     configure()
     from backend.app import main, pipeline
     from eval.live import Captures
 
     _, _, _, hashes = load(args.dataset)
-    captures = Captures(folder / "captures")
+    captures = Captures(qa_folder / "captures")
     captures.inputs = hashes
     pipeline.ASKER = captures
     original_ask = pipeline.ask
@@ -434,7 +437,7 @@ def serve_replay(args):
                 return await call_next(request)
         return JSONResponse({"detail": "Only captured pilot questions are enabled"}, status_code=409)
 
-    print(f"Real persisted recipe replay: {state['recipe_id']}", flush=True)
+    print(f"Real persisted recipe replay ({'post-merge' if args.post_merge else 'original'}): {state['recipe_id']}", flush=True)
     uvicorn.run(main.app, host="127.0.0.1", port=args.port or 8000, access_log=False, log_level="warning")
 
 
@@ -442,12 +445,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=SOURCE)
     parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--post-merge", action="store_true", help="Replay the completed fresh post-merge QA capture")
     parser.add_argument("--resume-upload", action="store_true",
                         help="Allow one retry on the same unprocessed recipe after a failed upload")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--approved-one-pilot", action="store_true")
     action.add_argument("--serve-replay", action="store_true")
     args = parser.parse_args()
+    if args.post_merge and not args.serve_replay:
+        parser.error("--post-merge requires --serve-replay")
     # SDK exceptions may contain URL/account information. Log only error class to console.
     logging.getLogger("backend.app.pipeline").setLevel(logging.CRITICAL)
     logging.getLogger("backend.agent.find_moment").setLevel(logging.CRITICAL)

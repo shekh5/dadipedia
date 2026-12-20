@@ -11,6 +11,7 @@ const READY_CLIP = 10; // "what ready looks like" = the last seconds of the step
 
 export default function CookMode({ recipe, onChange }) {
   const videoRef = useRef(null);
+  const clipGeneration = useRef(0);
   const [activeStep, setActiveStep] = useState(null);
   const [playError, setPlayError] = useState("");
   const [player] = useState(() => createPlayer(setActiveStep, setPlayError));
@@ -33,6 +34,7 @@ export default function CookMode({ recipe, onChange }) {
 
   // ---------- video clips ----------
   const playClip = useCallback((start, end, stepN) => {
+    clipGeneration.current += 1;
     const v = videoRef.current;
     player.play(v, start, end, stepN);
     v?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -41,12 +43,22 @@ export default function CookMode({ recipe, onChange }) {
   const talk = (text) => (handsFree || voiceOn ? speak(text) : Promise.resolve());
 
   // ---------- answers ----------
-  async function showAnswer(a) {
+  // Asked by voice -> answered by voice: speak first, then play Dadi's clip (never both at once).
+  async function showAnswer(a, { voice = false } = {}) {
+    const generation = ++clipGeneration.current;
     setAnswer(a);
     if (a.step_n && hasVideoEvidence(a)) setActiveStep(a.step_n);
     if (a.grounded === false) onChange?.(); // the question was added to Ask Dadi: refresh the list
-    await talk(a.answer);
-    if (hasVideoEvidence(a)) playClip(a.start, a.end, a.step_n);
+    if (voice || handsFree || voiceOn) player.cancel(videoRef.current);
+    await (voice ? speak(a.answer) : talk(a.answer));
+    if (generation === clipGeneration.current && hasVideoEvidence(a)) playClip(a.start, a.end, a.step_n);
+  }
+
+  // Mic is about to listen: silence the video and our own voice so only the cook is heard.
+  function quietForMic() {
+    clipGeneration.current += 1;
+    player.cancel(videoRef.current);
+    stopSpeaking();
   }
 
   async function askText(text) {
@@ -93,7 +105,7 @@ export default function CookMode({ recipe, onChange }) {
 
   // ---------- hands-free ----------
   const handlers = useRef({});
-  handlers.current = { askText, goToStep, startTimer, playClip, activeStep };
+  handlers.current = { askText, goToStep, startTimer, playClip, activeStep, quietForMic };
 
   useEffect(() => {
     if (!handsFree) return undefined;
@@ -106,11 +118,12 @@ export default function CookMode({ recipe, onChange }) {
         const h = handlers.current;
         const cur = h.activeStep || 0;
         const v = videoRef.current;
+        if (cmd.kind === "wake" || cmd.kind === "question") h.quietForMic(); // hear the cook, not the video
         if (cmd.kind === "wake") speak("Haan beta, poochho.");
         else if (cmd.kind === "next") h.goToStep(cur + 1);
         else if (cmd.kind === "prev") h.goToStep(Math.max(1, cur - 1));
         else if (cmd.kind === "repeat") h.goToStep(cur || 1);
-        else if (cmd.kind === "stop") { v?.pause(); stopSpeaking(); }
+        else if (cmd.kind === "stop") h.quietForMic();
         else if (cmd.kind === "play") v?.play().catch(() => setPlayError("Video play nahi hua. Dobara koshish karein."));
         else if (cmd.kind === "timer") h.startTimer(cur || 1);
         else if (cmd.kind === "question") h.askText(cmd.text);
@@ -198,7 +211,7 @@ export default function CookMode({ recipe, onChange }) {
         );
       })}
 
-      <AskBox recipeId={recipe.recipe_id} onAnswer={showAnswer} onAskText={askText} />
+      <AskBox recipeId={recipe.recipe_id} onAnswer={showAnswer} onVoiceStart={quietForMic} micBusy={handsFree} />
 
       {answer && <AnswerCard answer={answer} onPlay={playClip} onSpeak={() => speak(answer.answer)} />}
 
@@ -311,7 +324,7 @@ function AnswerCard({ answer, onPlay, onSpeak }) {
         </button>
       ) : <p className="muted small">{answer.evidence}</p>)}
       {answer.grounded === false && (
-        <p className="small">🙏 Hum andaaza nahi lagate. Ye sawaal neeche “Dadi se poochiye” mein jod diya hai.</p>
+        <p className="small">🙏 Video mein jawab nahi mila. Dadi se pooch sakte hain.</p>
       )}
       <div className="row">
         {hasVideoEvidence(answer) && (

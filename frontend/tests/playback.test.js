@@ -64,6 +64,8 @@ test("blocked autoplay surfaces an error and replay seeks again", async () => {
   assert.ok(state.error);
   player.seeking(video);
   player.seeked(video, []);
+  player.seeked(video, []); // Rapid previous seeks can deliver an extra completion.
+  player.loaded(video);
   assert.ok(state.error);
   video.play = play;
   video.currentTime = 0;
@@ -94,4 +96,21 @@ test("refusals and later replies are not video citations", () => {
   assert.equal(hasVideoEvidence({ evidence: "later", evidence_time: null }), false);
   assert.equal(hasVideoEvidence({ evidence: "spoken", evidence_time: 0 }), true);
   assert.equal(hasVideoEvidence({ grounded: true }), true); // legacy backend mock
+});
+
+test("microphone start cancels queued and running clips without losing replay", () => {
+  const { player, video, state } = setup();
+  video.readyState = 0;
+  player.play(video, 2, 8, 1);
+  player.cancel(video);
+  video.readyState = 1;
+  player.loaded(video);
+  assert.equal(state.playing, false);
+  player.replay(video);
+  assert.equal(state.playing, true);
+  player.cancel(video);
+  video.currentTime = 10;
+  player.tick(video);
+  assert.equal(state.playing, false);
+  assert.equal(video.currentTime, 10);
 });
