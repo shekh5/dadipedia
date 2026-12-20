@@ -248,8 +248,8 @@ Each part has its own guide: [backend](backend/README.md) · [frontend](frontend
 
 | | Name | GitHub | Role |
 | --- | --- | --- | --- |
-| 👑 | Bhawani | [@shekh5](https://github.com/shekh5) | Team lead · backend + agent |
-| ☁️ | Prince | [@PrinnceKr18](https://github.com/PrinnceKr18) | AWS infra |
+| 👑 | Prince | [@PrinnceKr18](https://github.com/PrinnceKr18) | Team lead · AWS infra |
+| 🧠 | Bhawani | [@shekh5](https://github.com/shekh5) | Backend + agent |
 | 🎨 | Pranshu | [@pranshusharan10-hue](https://github.com/pranshusharan10-hue) | Frontend + content |
 | 🎬 | Ayush | [@Ayush32-ai](https://github.com/Ayush32-ai) | Content + demo video |
 
