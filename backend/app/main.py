@@ -98,7 +98,10 @@ def process_recipe(recipe_id: str, background: BackgroundTasks) -> ProcessRespon
     b = get_backend()
     resp, job = _real(pipeline.start_processing, b, recipe_id)
     if job:  # Transcribe + agent run after the response; the frontend polls GET /recipes/{id}
-        background.add_task(pipeline.run_pipeline, b, recipe_id, job)
+        if pipeline.ASYNC_RUNNER is not None:
+            pipeline.ASYNC_RUNNER(recipe_id, job)  # Lambda: separate async invocation
+        else:
+            background.add_task(pipeline.run_pipeline, b, recipe_id, job)
     return resp
 
 
