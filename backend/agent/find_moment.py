@@ -58,6 +58,7 @@ _AMOUNT = set(keys("kitna kitni kitne"))
 _DONE = set(keys("ready pata pehchan pehchane hua done"))
 _DURATION = set(keys("der minute minat time samay din dino ghanta ghante hafta mahina"))
 _STORAGE = set(keys("fridge store rakh rakhe rakhna chalega kharab bacha"))
+_WHEN = set(keys("kab kabhi"))
 _COOK_VERBS = set(keys("bhuno bhuna bhunna pakao pakana garam ubaalo ubalo sekna seko talo"))
 
 
@@ -172,12 +173,38 @@ def step_evidence(s: Step) -> str:
     return said_at(s.start, s.dadi_quote or s.title)
 
 
-def flag_answer(f: Flag) -> str:
+_UNIT_WORDS = re.compile(r"^(g|gm|gram|kg|ml|l|litre|cup|cups|chammach|katori|tbsp|tsp|mutthi|chutki)$", re.I)
+
+
+def ingredient(f: Flag) -> str:
+    """'cheeni 0.5 cup' -> 'cheeni' (the amount is shown separately)."""
+    words = [w for w in f.phrase.split() if not re.search(r"\d", w) and not _UNIT_WORDS.match(w)]
+    return " ".join(words) or f.phrase
+
+
+def kitna(f: Flag) -> str:
+    """The amount, always with its label: said / estimated (+ reason) / missing."""
     if f.label == FlagLabel.said:
-        return f"Dadi ne bataya: {f.value}."
+        return f"{f.value} {ingredient(f)}, Dadi ne bataya."
     if f.label == FlagLabel.estimated:
-        return _clip(f"Andaaz se {f.value}, kyunki {f.reason}. Clip dekho.")
-    return "Dadi ne amount nahi bataya. Clip mein dekho kitna daala, ya Dadi se poocho."
+        full = f"Andaaz se {f.value}, kyunki {f.reason}."
+        # the answer must stay short; the full reason is always in `evidence` right under it
+        return full if len(full.split()) <= 12 else f"Andaaz se {f.value} (wajah neeche)."
+    return "Dadi ne nahi bataya, Ask Dadi se poochho."
+
+
+def flag_answer(f: Flag, recipe: Optional[Recipe] = None, also: Optional[list[Flag]] = None) -> str:
+    """Kab + kitna in one short line: 'Kab: Dry fruits aur cheeni dalen. Kitna: 0.5 cup cheeni, Dadi ne bataya.'
+    `also`: the same ingredient said in other steps (ghee at the start and at the end)."""
+    step = next((s for s in recipe.steps if s.n == f.step_n), None) if recipe else None
+    if also and step and recipe:
+        parts = []
+        for g in [f, *also]:
+            gs = next((s for s in recipe.steps if s.n == g.step_n), None)
+            parts.append(f"{gs.title if gs else 'step ' + str(g.step_n)}: {g.value}")
+        return _clip(f"{ingredient(f).capitalize()} do baar: " + "; ".join(parts) + ". Dadi ne bataya.")
+    when = f"Kab: {step.title}. " if step else ""
+    return _clip(f"{when}Kitna: {kitna(f)}")
 
 
 def step_answer(s: Step) -> str:
@@ -201,6 +228,40 @@ def amount_flag(recipe: Recipe, question: str) -> Optional[Flag]:
     return None
 
 
+def same_ingredient_elsewhere(recipe: Recipe, f: Flag) -> list[Flag]:
+    """Other *said* amounts of the same ingredient in later/earlier steps (ghee 4-5 chammach ... ghee 2 chammach)."""
+    if f.label != FlagLabel.said:
+        return []
+    ing = keys(ingredient(f))
+    out, seen = [], {f.step_n}
+    for g in sorted(recipe.flags, key=lambda g: g.time):
+        if g.label == FlagLabel.said and g.step_n not in seen and g.value != f.value and keys(ingredient(g)) == ing:
+            out.append(g)
+            seen.add(g.step_n)
+    return out
+
+
+def with_amount(answer: str, recipe: Recipe, question: str, step_n: int) -> str:
+    """'Doodh kab daalna hai?' -> the model says when; add how much from the labelled flags
+    (never from the model), if the question names an ingredient Dadi gave an amount for."""
+    qkeys = keys(question)
+    if not (_WHEN & set(qkeys)) or _intents(qkeys) & {"done", "duration"}:
+        return answer  # only "kab daalna hai?": not "ready kaise pata chalega" or "kitni der"
+    content = _content(qkeys)
+    if not content:
+        return answer
+    flags = [f for f in recipe.flags if f.label != FlagLabel.missing and f.value
+             and any(_match(q, keys(ingredient(f))) for q in content)]
+    if not flags:
+        return answer
+    f = min(flags, key=lambda f: (f.step_n != step_n, f.label != FlagLabel.said, f.time))
+    if f.value and f.value in answer:
+        return answer
+    extra = f"Kitna: {kitna(f)}"
+    room = max(6, MAX_WORDS - len(extra.split()))
+    return f"{_clip(answer.rstrip('. '), room)}. {extra}"
+
+
 # ---------- path 2: LLM ----------
 
 class AskDraft(BaseModel):
@@ -216,6 +277,8 @@ Asker = Callable[[str, str], AskDraft]  # (system_prompt, user_prompt) -> draft
 ASK_SYSTEM_PROMPT = """\
 You help someone cook while they watch their Dadi's recipe video. They ask a question; you pick the
 step whose video clip shows the answer and reply in ONE line of simple Hinglish (Roman script), at most 20 words.
+Answer the way Dadi would explain: KAB (when, in cooking terms, e.g. "gajar naram hone ke baad") and, if a flag
+gives it, KITNA (how much, e.g. "2 cup, Dadi ne bataya"). Do not write step numbers in the answer.
 Use only facts from the recipe below. Never state an amount that is not in the flags; if a flag is
 "missing", say Dadi did not tell the amount. For "kaise pata chalega / ready" questions, use the look_for cues.
 If transcript chunks are given, also set chunk to the C<n> where Dadi says or shows the answer, and set
@@ -273,7 +336,8 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
 
     f = amount_flag(recipe, question)
     if f is not None:
-        return _response(recipe, f.step_n, flag_answer(f), at=f.time,
+        answer = flag_answer(f, recipe, same_ingredient_elsewhere(recipe, f))
+        return _response(recipe, f.step_n, answer, at=f.time,
                          evidence=flag_evidence(f), evidence_time=f.time), "amount"
 
     ranked = rank_steps(recipe, question)
@@ -290,6 +354,8 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
                 if not answer or _unlabelled_number(answer, recipe):
                     answer = step_answer(_step(recipe, draft.step_n))
                 chunk = chunks[draft.chunk] if chunks and draft.chunk is not None and 0 <= draft.chunk < len(chunks) else None
+                final_n = _step_at(recipe, chunk.start) if chunk is not None else draft.step_n
+                answer = with_amount(answer, recipe, question, final_n)
                 if chunk is not None:
                     ev = said_at(chunk.start, (draft.evidence or "").strip() or chunk.text)
                     ev_t = chunk.start
