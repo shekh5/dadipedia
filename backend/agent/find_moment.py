@@ -10,7 +10,7 @@ Three paths, cheapest first:
 Clip window (6-12 s, the moment, not the whole step):
   chunk picked  -> 1 s before the chunk, 6-12 s long
   amount flag   -> 1 s before the flag's time, 10 s long
-  otherwise     -> the first 12 s of the step
+  otherwise     -> match spoken evidence inside the step, then fall back to its first 12 s
   3. keyword fallback   if the LLM is off, slow or wrong: score steps by Hinglish keyword match.
 
 Grounding (no made-up answers):
@@ -158,8 +158,12 @@ def _response(recipe: Recipe, step_n: int, answer: str, at: Optional[float] = No
                        evidence_time=None if evidence_time is None else round(evidence_time, 2))
 
 
+def _later_answer(f: Flag) -> bool:
+    return bool(f.reason and f.reason.startswith("Dadi ne baad mein bataya"))
+
+
 def flag_evidence(f: Flag) -> str:
-    if f.reason and f.reason.startswith("Dadi ne baad mein bataya"):
+    if _later_answer(f):
         return f.reason  # answered on her Ask-Dadi page, not in the video
     if f.label == FlagLabel.said:
         return said_at(f.time, f.phrase)
@@ -170,6 +174,32 @@ def flag_evidence(f: Flag) -> str:
 
 def step_evidence(s: Step) -> str:
     return said_at(s.start, s.dadi_quote or s.title)
+
+
+def _spoken_chunk(step: Step, question: str, chunks: Optional[list[Chunk]]) -> Optional[Chunk]:
+    """Find the spoken cue within the selected step when the model supplied no timestamp."""
+    if not chunks:
+        return None
+    q = keys(question)
+    topic = set(_content(q))
+    quote = set(_content(keys(step.dadi_quote)))
+    cues = set(_content(keys(" ".join(step.look_for))))
+    readiness = bool(_intents(q) & {"done", "duration"})
+    if readiness:
+        cues -= topic  # a repeated ingredient alone is not a sensory change
+    best, best_score = None, 0
+    for chunk in chunks:
+        if not step.start <= chunk.start < step.end:
+            continue
+        words = set(keys(chunk.text))
+        # For readiness, prefer the described change over a repeated ingredient name.
+        score = len(words & quote) + (3 if readiness else 1) * len(words & cues)
+        score += (1 if readiness else 3) * len(words & topic)
+        if readiness and re.search(r"\b(?:(?:jab|tab)\s+tak|(?:जब|तब)\s+तक|until)\b", chunk.text, re.I):
+            score += 4
+        if score > best_score:
+            best, best_score = chunk, score
+    return best
 
 
 def flag_answer(f: Flag) -> str:
@@ -274,7 +304,7 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
     f = amount_flag(recipe, question)
     if f is not None:
         return _response(recipe, f.step_n, flag_answer(f), at=f.time,
-                         evidence=flag_evidence(f), evidence_time=f.time), "amount"
+                          evidence=flag_evidence(f), evidence_time=None if _later_answer(f) else f.time), "amount"
 
     ranked = rank_steps(recipe, question)
     best_n = ranked[0][0]
@@ -294,7 +324,10 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
                     ev = said_at(chunk.start, (draft.evidence or "").strip() or chunk.text)
                     ev_t = chunk.start
                 else:
-                    ev, ev_t = step_evidence(_step(recipe, draft.step_n)), _step(recipe, draft.step_n).start
+                    step = _step(recipe, draft.step_n)
+                    chunk = _spoken_chunk(step, question, chunks)
+                    ev = said_at(chunk.start, chunk.text) if chunk else step_evidence(step)
+                    ev_t = chunk.start if chunk else step.start
                 return _response(recipe, draft.step_n, answer, chunk=chunk, evidence=ev, evidence_time=ev_t), "llm"
             log.warning("asker returned invalid step %s; using keyword fallback", getattr(draft, "step_n", None))
         except Exception:  # cook mode must always answer: fall back, don't retry (latency)
@@ -303,7 +336,10 @@ def answer_question(recipe: Recipe, question: str, asker: Optional[Asker] = None
     if ranked[0][1] <= 0 and not _on_topic(recipe, question):
         return not_in_video(recipe, best_n), "refused"  # nothing in the question is in this recipe: don't guess
     s = _step(recipe, best_n)
-    return _response(recipe, best_n, step_answer(s), evidence=step_evidence(s), evidence_time=s.start), "keyword"
+    chunk = _spoken_chunk(s, question, chunks)
+    return _response(recipe, best_n, step_answer(s), chunk=chunk,
+                     evidence=said_at(chunk.start, chunk.text) if chunk else step_evidence(s),
+                     evidence_time=chunk.start if chunk else s.start), "keyword"
 
 
 def _on_topic(recipe: Recipe, question: str) -> bool:

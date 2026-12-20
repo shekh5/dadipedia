@@ -56,6 +56,12 @@ How we work: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 _To be filled after evaluation (steps captured, questions answered with the right clip)._
 
+The [offline evaluation](eval/README.md) covers 24 questions on the handwritten halwa fixtures. The updated retrieval logic covered 13 of 18 annotated speech intervals, up from 11. Both versions found the expected step for 13 of 19 answerable questions. Run `python -m eval.run_eval` from the repository root. Real-video segmentation and human-graded model accuracy await independent annotations.
+
+See the [local QA report](docs/qa-report.md) for browser regression tests, screenshots, supported input formats and remaining live-integration checks. The upload workflow accepts local MP4 recordings. YouTube URL ingestion is unsupported.
+
+**Real-video pilot (20 Dec 2026).** One previously unseen public-domain tuna salad cooking video (U.S. Air Force, Airman 1st Class Reese Page, DVIDS 1014252) was genuinely uploaded, transcribed, processed with Nova Pro and persisted in DynamoDB. Ten independently captioned reference questions produced 10/10 reference-rule matches, with 7/9 full evidence intervals, 87.8% mean evidence overlap and a correct refusal on the single unsupported question. Median/p95 QA latency was 1.11/2.94 seconds. Human answer grading and step segmentation ground truth remain unavailable. This is a separate small pilot from the handwritten halwa benchmark. [Real-video results and source attribution](docs/live-evaluation.md) · [2:45 demo recording script](docs/demo-script.md).
+
 ## Credits
 
 | Library | License |

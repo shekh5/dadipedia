@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "source": "subtitle",
+  "provenance": "Independent English subtitle annotations from https://commons.wikimedia.org/wiki/TimedText:Fruit_Salad.webmhd.webm.en.srt, retrieved 2026-12-20. Media: Fruit Salad / Ambrosia Salad by CamachoY, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Fruit_Salad.webmhd.webm. Evidence intervals are published subtitle cues, not visual or ASR labels. Stage IDs deliberately unlabelled. Q08 and Q09 are language variants; Q09 only asks about nuts.",
+  "rights": "licensed",
+  "video": "private/fruit-salad/ambrosia.mp4",
+  "duration": 121.22,
+  "recipe": "private/fruit-salad/recipe.json",
+  "transcript": "private/fruit-salad/transcript.json",
+  "cases": [
+    {
+      "id": "q01",
+      "language": "en",
+      "category": "procedure",
+      "question": "Which fruit is added first?",
+      "answerable": true,
+      "evidence": {
+        "start": 23.2,
+        "end": 30
+      },
+      "acceptable": [
+        "Chopped cantaloupe",
+        "cantaloupe pieces",
+        "kharbooja"
+      ]
+    },
+    {
+      "id": "q02",
+      "language": "en",
+      "category": "procedure",
+      "question": "What should be done to the canned fruit before adding it?",
+      "answerable": true,
+      "evidence": {
+        "start": 32,
+        "end": 43.8
+      },
+      "acceptable": [
+        "Drain the fruit cocktail",
+        "remove its liquid before adding"
+      ]
+    },
+    {
+      "id": "q03",
+      "language": "en",
+      "category": "procedure",
+      "question": "What is added after mixing the first two ingredients?",
+      "answerable": true,
+      "evidence": {
+        "start": 52.1,
+        "end": 62
+      },
+      "acceptable": [
+        "Marshmallows"
+      ]
+    },
+    {
+      "id": "q04",
+      "language": "en",
+      "category": "ingredients",
+      "question": "Which nuts and cherries are used?",
+      "answerable": true,
+      "evidence": {
+        "start": 70,
+        "end": 73.6
+      },
+      "acceptable": [
+        "Chopped walnuts and maraschino cherries",
+        "akhrot and maraschino cherries"
+      ]
+    },
+    {
+      "id": "q05",
+      "language": "en",
+      "category": "quantity",
+      "question": "How much condensed milk is used?",
+      "answerable": true,
+      "group": "condensed-milk",
+      "evidence": {
+        "start": 74,
+        "end": 82
+      },
+      "acceptable": [
+        "One can of sweetened condensed milk",
+        "1 tin of sweetened condensed milk"
+      ]
+    },
+    {
+      "id": "q06",
+      "language": "en",
+      "category": "procedure",
+      "question": "What is added after condensed milk?",
+      "answerable": true,
+      "evidence": {
+        "start": 89,
+        "end": 95
+      },
+      "acceptable": [
+        "A tub of whipped topping",
+        "Cool Whip or equivalent whipped topping"
+      ]
+    },
+    {
+      "id": "q07",
+      "language": "en",
+      "category": "procedure",
+      "question": "What happens before serving?",
+      "answerable": true,
+      "evidence": {
+        "start": 96,
+        "end": 104
+      },
+      "acceptable": [
+        "Thoroughly combine all ingredients",
+        "mix everything together"
+      ]
+    },
+    {
+      "id": "q08",
+      "language": "hi-Latn",
+      "category": "quantity",
+      "question": "Condensed milk kitna daalna hai?",
+      "answerable": true,
+      "group": "condensed-milk",
+      "evidence": {
+        "start": 74,
+        "end": 82
+      },
+      "acceptable": [
+        "One can of sweetened condensed milk",
+        "ek can sweetened condensed milk"
+      ]
+    },
+    {
+      "id": "q09",
+      "language": "hi",
+      "category": "ingredients",
+      "question": "सलाद में कौन से मेवे डाले जाते हैं?",
+      "answerable": true,
+      "evidence": {
+        "start": 70,
+        "end": 73.6
+      },
+      "acceptable": [
+        "Walnuts",
+        "अखरोट",
+        "akhrot"
+      ]
+    },
+    {
+      "id": "q10",
+      "language": "en",
+      "category": "unsupported",
+      "question": "How many days can the salad be refrigerated?",
+      "answerable": false,
+      "acceptable": [
+        "Storage duration is unspecified",
+        "The video does not say",
+        "Ask the cook for storage guidance"
+      ]
+    }
+  ]
+}

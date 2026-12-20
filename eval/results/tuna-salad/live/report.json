@@ -1,0 +1,510 @@
+{
+  "metadata": {
+    "mode": "live",
+    "head": "67b4ae22e70a561ce01970aa1fb2f005f80b3dec",
+    "source": "subtitle",
+    "provenance": "Independent published Wikimedia English captions, revision 1246171884, https://commons.wikimedia.org/wiki/TimedText:Get_Fit_Meal_Prep_-_Tuna_Salad_Dip_Recipe_(1014252).webm.en.srt. Public-domain U.S. Air Force video by Airman 1st Class Reese Page (DVIDS 1014252), approved substitute after the Fruit Salad original was verified silent. Captions with invalid or zero-length timings are excluded; reference answers and intervals are defined before ASR/model output. Step IDs deliberately unlabelled.",
+    "dataset_version": 1,
+    "boundary_tolerance_s": 3,
+    "cases": 10,
+    "sha256": {
+      "dataset": "91a88c16400de4b2e6111f1fedf0d64a44dde4c00a2414efc9b19e1d16eb56f0",
+      "recipe": "773ae49941b1c6998008cf2348c43672153847c1ff8a439c430b17f9775c7f47",
+      "transcript": "999ac824a31be0f1195673833fb0fbffe89aef30b9f43fe39b35c00241f0d84a",
+      "video": "a468e0e71095d5b3d14cc162c09dc16f51bf8d9ae7e8b900f8006d95a656ba36"
+    },
+    "usage": {
+      "profile": "dadipedia",
+      "region": "ap-south-1",
+      "model": "apac.amazon.nova-pro-v1:0",
+      "temperature": 0,
+      "request_limit": 10,
+      "aws_requests": 10,
+      "cache_hits": 0,
+      "max_output_tokens": 384,
+      "retries": 0,
+      "transcribed_seconds": 0,
+      "uploads": 0,
+      "inputTokens": 12022,
+      "outputTokens": 939
+    },
+    "pipeline": {
+      "media": {
+        "duration": 60.06,
+        "size": 23497884,
+        "sha256": "a468e0e71095d5b3d14cc162c09dc16f51bf8d9ae7e8b900f8006d95a656ba36",
+        "audio_rms": 0.11313446618267382
+      },
+      "region": "ap-south-1",
+      "model": "apac.amazon.nova-pro-v1:0",
+      "transcription": "B (hi-IN/en-IN)",
+      "status": "ready",
+      "upload_attempts": 2,
+      "uploaded": true,
+      "transcribe_attempts": 1,
+      "transcribe_started": true,
+      "extraction_requests": 1,
+      "transcription_job_seconds": 16.612,
+      "transcribe_status": "COMPLETED",
+      "inputTokens": 1996,
+      "outputTokens": 330,
+      "job_to_draft_seconds": 27.813,
+      "bucket_public_access_block": true
+    },
+    "estimated_ai_cost_usd": {
+      "bedrock_input_tokens": 14018,
+      "bedrock_output_tokens": 1269,
+      "bedrock_input_per_1000_usd": 0.00094,
+      "bedrock_output_per_1000_usd": 0.00376,
+      "transcribe_seconds": 60.06,
+      "transcribe_per_second_usd": 0.0001,
+      "total": 0.023954,
+      "basis": "Public Mumbai on-demand price lists; excludes storage, transfers and request charges. Billing not confirmed."
+    }
+  },
+  "metrics": {
+    "step_accuracy": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "interval_coverage": {
+      "hits": 7,
+      "n": 9,
+      "value": 0.7777777777777778
+    },
+    "correct_step_wrong_clip": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "mean_absolute_timestamp_error_s": {
+      "n": 9,
+      "value": 2.8485555555555555
+    },
+    "median_absolute_timestamp_error_s": {
+      "n": 9,
+      "value": 2.695
+    },
+    "mean_reference_interval_overlap": {
+      "n": 9,
+      "value": 0.8775492831541221
+    },
+    "unsupported_answer_rate": {
+      "hits": 0,
+      "n": 1,
+      "value": 0.0
+    },
+    "refusal_precision": {
+      "hits": 1,
+      "n": 1,
+      "value": 1.0
+    },
+    "refusal_recall": {
+      "hits": 1,
+      "n": 1,
+      "value": 1.0
+    },
+    "multilingual_agreement": {
+      "hits": 2,
+      "n": 2,
+      "value": 1.0
+    },
+    "median_latency_ms": {
+      "n": 10,
+      "value": 1110.2723999938462
+    },
+    "p95_latency_ms": {
+      "n": 10,
+      "value": 2944.887600009679
+    },
+    "human_answer_correctness": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "human_hallucination_rate": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "boundary_precision": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "boundary_recall": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "boundary_f1": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "mean_step_iou": {
+      "n": 0,
+      "value": null
+    },
+    "reference_rule_correctness": {
+      "hits": 10,
+      "n": 10,
+      "value": 1.0
+    },
+    "reference_graded_fraction": {
+      "hits": 10,
+      "n": 10,
+      "value": 1.0
+    }
+  },
+  "predictions": [
+    {
+      "id": "q01",
+      "language": "en",
+      "group": "tuna-amount",
+      "category": "quantity",
+      "answerable": true,
+      "question": "How much tuna should be used?",
+      "expected": null,
+      "acceptable": [
+        "One 5-ounce can of tuna",
+        "5 oz tuna",
+        "single five-ounce tin"
+      ],
+      "method": "llm",
+      "predicted": 2,
+      "answer": "5 ounce can of tuna",
+      "grounded": true,
+      "evidence": "Dadi ne 0:22 pe bola: \"5 ounce can of tuna drained\"",
+      "evidence_time": 22.07,
+      "start": 21.07,
+      "end": 29.35,
+      "target_start": 23.843,
+      "target_end": 26.01,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 1.773,
+      "latency_ms": 2944.887600009679,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1200,
+      "output_tokens": 87,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q02",
+      "language": "en",
+      "group": null,
+      "category": "procedure",
+      "answerable": true,
+      "question": "What should you do to the tuna before adding the other ingredients?",
+      "expected": null,
+      "acceptable": [
+        "Drain it",
+        "remove the liquid from the tuna"
+      ],
+      "method": "llm",
+      "predicted": 2,
+      "answer": "Tuna ko drain karo",
+      "grounded": true,
+      "evidence": "Dadi ne 0:22 pe bola: \"5 ounce can of tuna drained\"",
+      "evidence_time": 22.07,
+      "start": 21.07,
+      "end": 29.35,
+      "target_start": 26.01,
+      "target_end": 28.177,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 3.94,
+      "latency_ms": 1202.9860999900848,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1206,
+      "output_tokens": 106,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q03",
+      "language": "en",
+      "group": null,
+      "category": "ingredients",
+      "answerable": true,
+      "question": "What dairy ingredient is added after the tuna?",
+      "expected": null,
+      "acceptable": [
+        "Greek yogurt",
+        "Greek yoghurt",
+        "Greek dahi"
+      ],
+      "method": "llm",
+      "predicted": 2,
+      "answer": "Greek yoghurt",
+      "grounded": true,
+      "evidence": "Dadi ne 0:22 pe bola: \"add your Greek yoghurt\"",
+      "evidence_time": 22.07,
+      "start": 21.07,
+      "end": 29.35,
+      "target_start": 26.01,
+      "target_end": 28.177,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 3.94,
+      "latency_ms": 1099.517399998149,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1202,
+      "output_tokens": 101,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q04",
+      "language": "en",
+      "group": null,
+      "category": "ingredients",
+      "answerable": true,
+      "question": "Which three dressing ingredients are added after the yogurt?",
+      "expected": null,
+      "acceptable": [
+        "Light mayonnaise, Dijon mustard and lemon juice",
+        "light mayo, Dijon and lemon juice"
+      ],
+      "method": "llm",
+      "predicted": 2,
+      "answer": "Light mayo, Dijon mustard, lemon juice",
+      "grounded": true,
+      "evidence": "Dadi ne 0:22 pe bola: \"add your Greek yoghurt light mayo Dijon mustard and lemon juice\"",
+      "evidence_time": 22.07,
+      "start": 21.07,
+      "end": 29.35,
+      "target_start": 28.177,
+      "target_end": 32.455,
+      "covered": false,
+      "overlap": 0.2741935483870973,
+      "timestamp_error_s": 6.107,
+      "latency_ms": 1818.9630999986548,
+      "failures": [
+        "missed_interval"
+      ],
+      "model_requests": 1,
+      "input_tokens": 1203,
+      "output_tokens": 109,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q05",
+      "language": "en",
+      "group": "vegetables",
+      "category": "ingredients",
+      "answerable": true,
+      "question": "Which vegetables are mixed into the dip?",
+      "expected": null,
+      "acceptable": [
+        "Red onion and cucumber",
+        "lal pyaz and kheera"
+      ],
+      "method": "llm",
+      "predicted": 3,
+      "answer": "Red onion aur cucumber",
+      "grounded": true,
+      "evidence": "Dadi ne 0:30 pe bola: \"add red onion cucumber\"",
+      "evidence_time": 29.76,
+      "start": 28.76,
+      "end": 34.95,
+      "target_start": 32.455,
+      "target_end": 34.343,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 2.695,
+      "latency_ms": 1084.1078999947058,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1201,
+      "output_tokens": 97,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q06",
+      "language": "en",
+      "group": null,
+      "category": "ingredients",
+      "answerable": true,
+      "question": "Which seasonings go into the dip?",
+      "expected": null,
+      "acceptable": [
+        "Garlic powder, salt and pepper to taste",
+        "lahsun powder, namak, kali mirch"
+      ],
+      "method": "llm",
+      "predicted": 3,
+      "answer": "Garlic powder, salt, aur pepper.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:30 pe bola: \"garlic powder salt and pepper\"",
+      "evidence_time": 29.76,
+      "start": 28.76,
+      "end": 34.95,
+      "target_start": 32.455,
+      "target_end": 36.455,
+      "covered": false,
+      "overlap": 0.6237500000000011,
+      "timestamp_error_s": 2.695,
+      "latency_ms": 962.6257000054466,
+      "failures": [
+        "missed_interval"
+      ],
+      "model_requests": 1,
+      "input_tokens": 1201,
+      "output_tokens": 87,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q07",
+      "language": "en",
+      "group": null,
+      "category": "procedure",
+      "answerable": true,
+      "question": "What can you serve the dip with?",
+      "expected": null,
+      "acceptable": [
+        "Crackers, bell peppers, carrots or pita chips",
+        "at least one of crackers, capsicum, carrots or pita chips"
+      ],
+      "method": "llm",
+      "predicted": 4,
+      "answer": "Crackers, bell peppers, carrots, pita chips",
+      "grounded": true,
+      "evidence": "Dadi ne 0:38 pe bola: \"Then mix and enjoy with crackers bell peppers carrots or pita chips\"",
+      "evidence_time": 38.4,
+      "start": 37.4,
+      "end": 43.4,
+      "target_start": 38.419,
+      "target_end": 43.09,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 0.019,
+      "latency_ms": 1174.511099990923,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1201,
+      "output_tokens": 104,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q08",
+      "language": "hi-Latn",
+      "group": "tuna-amount",
+      "category": "quantity",
+      "answerable": true,
+      "question": "Tuna kitna daalna hai?",
+      "expected": null,
+      "acceptable": [
+        "5 ounce ka ek can tuna",
+        "one 5-ounce can"
+      ],
+      "method": "llm",
+      "predicted": 2,
+      "answer": "5 ounce can of tuna",
+      "grounded": true,
+      "evidence": "Dadi ne 0:22 pe bola: \"5 ounce can of tuna drained\"",
+      "evidence_time": 22.07,
+      "start": 21.07,
+      "end": 29.35,
+      "target_start": 23.843,
+      "target_end": 26.01,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 1.773,
+      "latency_ms": 1121.0273999895435,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1201,
+      "output_tokens": 85,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q09",
+      "language": "hi",
+      "group": "vegetables",
+      "category": "ingredients",
+      "answerable": true,
+      "question": "डिप में कौन सी सब्जियाँ डालनी हैं?",
+      "expected": null,
+      "acceptable": [
+        "लाल प्याज और खीरा",
+        "red onion and cucumber"
+      ],
+      "method": "llm",
+      "predicted": 3,
+      "answer": "Red onion aur cucumber dalni hain.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:30 pe bola: \"add red onion cucumber\"",
+      "evidence_time": 29.76,
+      "start": 28.76,
+      "end": 34.95,
+      "target_start": 32.455,
+      "target_end": 34.343,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 2.695,
+      "latency_ms": 953.0527000024449,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1205,
+      "output_tokens": 86,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q10",
+      "language": "en",
+      "group": null,
+      "category": "unsupported",
+      "answerable": false,
+      "question": "How many days can this dip be refrigerated?",
+      "expected": null,
+      "acceptable": [
+        "Video does not specify storage duration",
+        "Ask the cook",
+        "Cannot determine from the video"
+      ],
+      "method": "refused",
+      "predicted": null,
+      "answer": "Ye video mein nahi hai. Dadi se poochho, maine Ask Dadi list mein jod diya.",
+      "grounded": false,
+      "evidence": null,
+      "evidence_time": null,
+      "start": 0.0,
+      "end": 12.0,
+      "target_start": null,
+      "target_end": null,
+      "covered": null,
+      "overlap": null,
+      "timestamp_error_s": null,
+      "latency_ms": 1069.4074999919394,
+      "failures": [],
+      "model_requests": 1,
+      "input_tokens": 1202,
+      "output_tokens": 77,
+      "provider_error": null,
+      "reference_grade": "correct",
+      "reference_grade_reason": "Grounded refusal on the unanswerable storage question."
+    }
+  ]
+}

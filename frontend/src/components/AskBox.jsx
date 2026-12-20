@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ask, askByVoice } from "../api.js";
+import { recordAudio } from "../hooks.js";
 
 const SUGGESTIONS = ["Kaise pata chalega gajar ready hai?", "Doodh kab daalna hai?", "Cheeni kitni daalni hai?"];
 
@@ -8,6 +9,8 @@ export default function AskBox({ recipeId, onAnswer }) {
   const [state, setState] = useState("idle"); // idle | asking | recording | listening
   const [error, setError] = useState("");
   const recorder = useRef(null);
+  const recording = useRef(null);
+  useEffect(() => () => recording.current?.abort(), []);
 
   async function run(fn) {
     setError("");
@@ -33,27 +36,28 @@ export default function AskBox({ recipeId, onAnswer }) {
       return;
     }
     if (state !== "idle") return;
+    setState("requesting");
+    setError("");
+    const controller = new AbortController();
+    recording.current = controller;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const type = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-      const rec = new MediaRecorder(stream, { mimeType: type });
-      const parts = [];
-      rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
-      rec.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setState("listening");
-        run(() => askByVoice(recipeId, new Blob(parts, { type })));
-      };
+      const rec = await recordAudio(10000, controller.signal);
       recorder.current = rec;
-      rec.start();
       setState("recording");
-      setTimeout(() => rec.state === "recording" && rec.stop(), 10000); // max 10 s
-    } catch {
-      setError("Mic nahi mila. Browser mein mic ki permission dijiye, ya type kijiye.");
+      const blob = await rec.done;
+      controller.signal.throwIfAborted();
+      setState("listening");
+      await run(() => askByVoice(recipeId, blob));
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error.message.includes("WebM") ? error.message : "Mic nahi mila. Browser mein mic ki permission dijiye, ya type kijiye.");
+      setState("idle");
+    } finally {
+      recorder.current = null;
+      recording.current = null;
     }
   }
 
-  const status = { asking: "Dadi ka video dekh rahe hain…", recording: "Bolo… (dobara dabao to rukega)", listening: "Sun rahe hain… (10–30 s)" }[state];
+  const status = { asking: "Dadi ka video dekh rahe hain…", requesting: "Mic permission…", recording: "Bolo… (dobara dabao to rukega)", listening: "Sun rahe hain… (10–30 s)" }[state];
 
   return (
     <div className="card askbox">
@@ -65,13 +69,13 @@ export default function AskBox({ recipeId, onAnswer }) {
           aria-label="question"
           disabled={state !== "idle"}
         />
-        <button className={`mic ${state === "recording" ? "on" : ""}`} type="button" onClick={toggleMic} aria-label="ask by voice" disabled={state === "asking" || state === "listening"}>
+        <button className={`mic ${state === "recording" ? "on" : ""}`} type="button" onClick={toggleMic} aria-label={state === "recording" ? "stop voice recording" : "ask by voice"} disabled={state !== "idle" && state !== "recording"}>
           🎤
         </button>
         <button className="primary" disabled={state !== "idle" || !question.trim()}>Poocho</button>
       </form>
-      {status && <p className="muted small">{status}</p>}
-      {error && <p className="error">{error}</p>}
+      {status && <p className="muted small" role="status">{status}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="suggestions">
         {SUGGESTIONS.map((s) => (
           <button key={s} className="chip" onClick={(e) => { setQuestion(s); submit(e, s); }} disabled={state !== "idle"}>{s}</button>

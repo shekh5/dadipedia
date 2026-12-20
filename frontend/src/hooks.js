@@ -42,6 +42,7 @@ export function useThumbnails(url, points) {
   const key = JSON.stringify(points);
 
   useEffect(() => {
+    setThumbs({});
     if (!url || !points.length) return undefined;
     let cancelled = false;
     let i = 0;
@@ -52,8 +53,9 @@ export function useThumbnails(url, points) {
     const canvas = document.createElement("canvas");
 
     const next = () => {
+      while (i < points.length && (points[i].t < 0 || points[i].t >= v.duration)) i += 1;
       if (cancelled || i >= points.length) return;
-      v.currentTime = Math.min(points[i].t, (v.duration || points[i].t + 1) - 0.5);
+      v.currentTime = points[i].t;
     };
     v.addEventListener("loadedmetadata", () => {
       canvas.width = 240;
@@ -90,19 +92,39 @@ export function useThumbnails(url, points) {
 }
 
 // ---------- recording (Dadi's voice answers) ----------
-export async function recordAudio(maxMs = 15000) {
+export async function recordAudio(maxMs = 15000, signal) {
+  if (!globalThis.MediaRecorder?.isTypeSupported("audio/webm"))
+    throw new Error("WebM microphone recording is unavailable. Please type instead.");
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const type = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-  const rec = new MediaRecorder(stream, { mimeType: type });
+  const release = () => stream.getTracks().forEach(t => t.stop());
+  const type = "audio/webm";
+  let rec;
+  try {
+    signal?.throwIfAborted();
+    rec = new MediaRecorder(stream, { mimeType: type });
+    rec.start();
+  } catch (error) {
+    release();
+    throw error;
+  }
   const parts = [];
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
-  const done = new Promise((resolve) => {
-    rec.onstop = () => {
-      stream.getTracks().forEach((t) => t.stop());
-      resolve(new Blob(parts, { type }));
+  const stop = () => { if (rec.state === "recording") rec.stop(); };
+  const abort = () => { stop(); release(); };
+  const timer = setTimeout(stop, maxMs);
+  const done = new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      release();
     };
+    rec.onstop = () => {
+      cleanup();
+      if (signal?.aborted) reject(signal.reason);
+      else resolve(new Blob(parts, { type }));
+    };
+    rec.onerror = (event) => { cleanup(); reject(event.error || new Error("Recording failed")); };
   });
-  rec.start();
-  const timer = setTimeout(() => rec.state === "recording" && rec.stop(), maxMs);
-  return { stop: () => { clearTimeout(timer); if (rec.state === "recording") rec.stop(); }, done };
+  signal?.addEventListener("abort", abort, { once: true });
+  return { stop, done };
 }

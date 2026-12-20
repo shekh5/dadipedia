@@ -62,6 +62,7 @@ export function startListening({ onText, onState, lang = "en-IN" }) {
   rec.continuous = true;
   rec.interimResults = false;
   let stopped = false;
+  let denied = false;
   rec.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -71,11 +72,12 @@ export function startListening({ onText, onState, lang = "en-IN" }) {
   rec.onerror = (e) => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       stopped = true;
+      denied = true;
       onState?.("denied");
     }
   };
   rec.onend = () => {
-    if (stopped) return onState?.("off");
+    if (stopped) return onState?.(denied ? "denied" : "off");
     setTimeout(() => { if (!stopped) try { rec.start(); } catch { /* already started */ } }, 250);
   };
   try { rec.start(); onState?.("on"); } catch { onState?.("off"); }

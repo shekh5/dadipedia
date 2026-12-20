@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listRecipes } from "../api.js";
+import { listRecipes, USE_MOCK } from "../api.js";
 
 const STATUS = { ready: "Taiyaar", transcribing: "Sun rahe hain…", analysing: "Steps ban rahe hain…" };
 
@@ -35,17 +35,18 @@ export default function LibraryPage() {
       <section className="card festive hero">
         <div>
           <h1>Dadi ki rasoi ❄️</h1>
-          <p className="muted">Sardiyon ki recipes, Dadi ki zubaani. Ek video daalo; steps, andaaz, timers aur clips khud ban jaate hain.</p>
+          <p className="muted">{USE_MOCK ? "Demo mode: explore the sample halwa recipe and play a local video." : "Sardiyon ki recipes, Dadi ki zubaani. Ek video daalo; steps, andaaz, timers aur clips khud ban jaate hain."}</p>
         </div>
         <a className="button primary big-cta" href="#/new">➕ Nayi recipe video</a>
       </section>
 
       {recipes && recipes.length > 3 && (
-        <input className="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Recipe dhoondo… (halwa, laddoo)" />
+        <input className="search" aria-label="Search recipes" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Recipe dhoondo… (halwa, laddoo)" />
       )}
 
       {error && <p className="error">{error}</p>}
       {!recipes && !error && <p className="muted">Recipes aa rahi hain…</p>}
+      {recipes?.length > 0 && !shown.length && <p className="muted" role="status">Koi matching recipe nahi mili.</p>}
       {recipes && !recipes.length && (
         <div className="card empty">
           <h2>Abhi koi recipe nahi</h2>

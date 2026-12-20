@@ -1,0 +1,452 @@
+{
+  "metadata": {
+    "mode": "offline",
+    "utc": "2026-12-20T13:26:14.239257+00:00",
+    "head": "67b4ae22e70a561ce01970aa1fb2f005f80b3dec",
+    "python": "3.10.11",
+    "pydantic": "2.14.4",
+    "dataset_version": 1,
+    "source": "subtitle",
+    "provenance": "Independent published Wikimedia English captions, revision 1246171884, https://commons.wikimedia.org/wiki/TimedText:Get_Fit_Meal_Prep_-_Tuna_Salad_Dip_Recipe_(1014252).webm.en.srt. Public-domain U.S. Air Force video by Airman 1st Class Reese Page (DVIDS 1014252), approved substitute after the Fruit Salad original was verified silent. Captions with invalid or zero-length timings are excluded; reference answers and intervals are defined before ASR/model output. Step IDs deliberately unlabelled.",
+    "boundary_tolerance_s": 3.0,
+    "cases": 10,
+    "sha256": {
+      "dataset": "91a88c16400de4b2e6111f1fedf0d64a44dde4c00a2414efc9b19e1d16eb56f0",
+      "recipe": "773ae49941b1c6998008cf2348c43672153847c1ff8a439c430b17f9775c7f47",
+      "transcript": "999ac824a31be0f1195673833fb0fbffe89aef30b9f43fe39b35c00241f0d84a",
+      "video": "a468e0e71095d5b3d14cc162c09dc16f51bf8d9ae7e8b900f8006d95a656ba36",
+      "find_moment": "3a8dcb18ed3d010fc5f59244dd2a9ba4d4e8e21351fa57c988e8508baad54c3c",
+      "__init__.py": "e8c1afd77014c88535a12cc8b3f525f285095ed960f65e25e65a9bde6acf87c7",
+      "dataset.py": "9336b4ec9a93748edcb6f8053044a2063175f26c100f77a29e72b5f9e73a00c7",
+      "live.py": "0c636d9969426985f20d3a18d14d75c7f1fcf8757237b620a4aa7c2167d59e4f",
+      "metrics.py": "cb0a107bc4919871b08affdc744228be920fec4f4303ee8e0d176314da30ce70",
+      "pilot.py": "06547f9364cf8491e175a91bebb775092c2e4e83c10e17e7dbf97524dc1f65a1",
+      "pilot_review.py": "56d158ce43ddbe7c255edae0993f0b7840e9f26f941ab256368e21610e872880",
+      "run_eval.py": "53aa6f01a7871c84de18bce5e094328b03ef45758c628e90835e05c97dc4257d",
+      "test_eval.py": "d54fd15f8089b0b2016e5edbc33d49fdc6764a387598dbd5f42d2392ef73f0f5",
+      "test_live.py": "314c4c2f28e11af1d2343f4926ef0e848231ed4d0fcde462029b905a64da079e"
+    },
+    "usage": {
+      "aws_requests": 0
+    }
+  },
+  "metrics": {
+    "step_accuracy": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "interval_coverage": {
+      "hits": 2,
+      "n": 9,
+      "value": 0.2222222222222222
+    },
+    "correct_step_wrong_clip": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "mean_absolute_timestamp_error_s": {
+      "n": 8,
+      "value": 7.3385
+    },
+    "median_absolute_timestamp_error_s": {
+      "n": 8,
+      "value": 8.489
+    },
+    "mean_reference_interval_overlap": {
+      "n": 9,
+      "value": 0.31819126279154325
+    },
+    "unsupported_answer_rate": {
+      "hits": 1,
+      "n": 1,
+      "value": 1.0
+    },
+    "refusal_precision": {
+      "hits": 0,
+      "n": 1,
+      "value": 0.0
+    },
+    "refusal_recall": {
+      "hits": 0,
+      "n": 1,
+      "value": 0.0
+    },
+    "multilingual_agreement": {
+      "hits": 1,
+      "n": 2,
+      "value": 0.5
+    },
+    "median_latency_ms": {
+      "n": 10,
+      "value": 1.28485
+    },
+    "p95_latency_ms": {
+      "n": 10,
+      "value": 1.6307
+    },
+    "human_answer_correctness": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "human_hallucination_rate": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "boundary_precision": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "boundary_recall": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "boundary_f1": {
+      "hits": 0,
+      "n": 0,
+      "value": null
+    },
+    "mean_step_iou": {
+      "n": 0,
+      "value": null
+    },
+    "reference_rule_correctness": {
+      "hits": 1,
+      "n": 3,
+      "value": 0.3333333333333333
+    },
+    "reference_graded_fraction": {
+      "hits": 3,
+      "n": 10,
+      "value": 0.3
+    }
+  },
+  "predictions": [
+    {
+      "id": "q01",
+      "language": "en",
+      "group": "tuna-amount",
+      "category": "quantity",
+      "answerable": true,
+      "question": "How much tuna should be used?",
+      "expected": null,
+      "acceptable": [
+        "One 5-ounce can of tuna",
+        "5 oz tuna",
+        "single five-ounce tin"
+      ],
+      "method": "keyword",
+      "predicted": 1,
+      "answer": "Tuna ko drain karo. Dhyan do: tuna drained.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:13 pe bola: \"I'm in First Class Reese Page. Welcome to my kitchen. Today we're making a\"",
+      "evidence_time": 12.81,
+      "start": 11.81,
+      "end": 21.97,
+      "target_start": 23.843,
+      "target_end": 26.01,
+      "covered": false,
+      "overlap": 0.0,
+      "timestamp_error_s": 11.033,
+      "latency_ms": 1.5163,
+      "failures": [
+        "missed_interval"
+      ],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q02",
+      "language": "en",
+      "group": null,
+      "category": "procedure",
+      "answerable": true,
+      "question": "What should you do to the tuna before adding the other ingredients?",
+      "expected": null,
+      "acceptable": [
+        "Drain it",
+        "remove the liquid from the tuna"
+      ],
+      "method": "keyword",
+      "predicted": 1,
+      "answer": "Tuna ko drain karo. Dhyan do: tuna drained.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:13 pe bola: \"I'm in First Class Reese Page. Welcome to my kitchen. Today we're making a\"",
+      "evidence_time": 12.81,
+      "start": 11.81,
+      "end": 21.97,
+      "target_start": 26.01,
+      "target_end": 28.177,
+      "covered": false,
+      "overlap": 0.0,
+      "timestamp_error_s": 13.2,
+      "latency_ms": 1.6307,
+      "failures": [
+        "missed_interval"
+      ],
+      "reference_grade": "correct",
+      "reference_grade_reason": "Required reference concepts found using the published synonym rules."
+    },
+    {
+      "id": "q03",
+      "language": "en",
+      "group": null,
+      "category": "ingredients",
+      "answerable": true,
+      "question": "What dairy ingredient is added after the tuna?",
+      "expected": null,
+      "acceptable": [
+        "Greek yogurt",
+        "Greek yoghurt",
+        "Greek dahi"
+      ],
+      "method": "keyword",
+      "predicted": 1,
+      "answer": "Tuna ko drain karo. Dhyan do: tuna drained.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:13 pe bola: \"I'm in First Class Reese Page. Welcome to my kitchen. Today we're making a\"",
+      "evidence_time": 12.81,
+      "start": 11.81,
+      "end": 21.97,
+      "target_start": 26.01,
+      "target_end": 28.177,
+      "covered": false,
+      "overlap": 0.0,
+      "timestamp_error_s": 13.2,
+      "latency_ms": 1.3415,
+      "failures": [
+        "missed_interval"
+      ],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q04",
+      "language": "en",
+      "group": null,
+      "category": "ingredients",
+      "answerable": true,
+      "question": "Which three dressing ingredients are added after the yogurt?",
+      "expected": null,
+      "acceptable": [
+        "Light mayonnaise, Dijon mustard and lemon juice",
+        "light mayo, Dijon and lemon juice"
+      ],
+      "method": "keyword",
+      "predicted": 3,
+      "answer": "Veggies aur spices add karo. Dhyan do: veggies and spices added.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:30 pe bola: \"Onto our veggies and spices add red onion cucumber garlic powder salt and pepper\"",
+      "evidence_time": 29.76,
+      "start": 28.76,
+      "end": 34.95,
+      "target_start": 28.177,
+      "target_end": 32.455,
+      "covered": false,
+      "overlap": 0.8637213651238892,
+      "timestamp_error_s": 1.583,
+      "latency_ms": 1.3033,
+      "failures": [
+        "missed_interval"
+      ],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q05",
+      "language": "en",
+      "group": "vegetables",
+      "category": "ingredients",
+      "answerable": true,
+      "question": "Which vegetables are mixed into the dip?",
+      "expected": null,
+      "acceptable": [
+        "Red onion and cucumber",
+        "lal pyaz and kheera"
+      ],
+      "method": "keyword",
+      "predicted": 3,
+      "answer": "Veggies aur spices add karo. Dhyan do: veggies and spices added.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:30 pe bola: \"Onto our veggies and spices add red onion cucumber garlic powder salt and pepper\"",
+      "evidence_time": 29.76,
+      "start": 28.76,
+      "end": 34.95,
+      "target_start": 32.455,
+      "target_end": 34.343,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 2.695,
+      "latency_ms": 1.1914,
+      "failures": [],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q06",
+      "language": "en",
+      "group": null,
+      "category": "ingredients",
+      "answerable": true,
+      "question": "Which seasonings go into the dip?",
+      "expected": null,
+      "acceptable": [
+        "Garlic powder, salt and pepper to taste",
+        "lahsun powder, namak, kali mirch"
+      ],
+      "method": "keyword",
+      "predicted": 4,
+      "answer": "Mix karke serve karo. Dhyan do: dip mixed and served.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:38 pe bola: \"Then mix and enjoy with crackers bell peppers carrots or pita chips.\"",
+      "evidence_time": 38.4,
+      "start": 37.4,
+      "end": 43.4,
+      "target_start": 32.455,
+      "target_end": 36.455,
+      "covered": false,
+      "overlap": 0.0,
+      "timestamp_error_s": 5.945,
+      "latency_ms": 1.3596,
+      "failures": [
+        "missed_interval"
+      ],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q07",
+      "language": "en",
+      "group": null,
+      "category": "procedure",
+      "answerable": true,
+      "question": "What can you serve the dip with?",
+      "expected": null,
+      "acceptable": [
+        "Crackers, bell peppers, carrots or pita chips",
+        "at least one of crackers, capsicum, carrots or pita chips"
+      ],
+      "method": "keyword",
+      "predicted": 4,
+      "answer": "Mix karke serve karo. Dhyan do: dip mixed and served.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:38 pe bola: \"Then mix and enjoy with crackers bell peppers carrots or pita chips.\"",
+      "evidence_time": 38.4,
+      "start": 37.4,
+      "end": 43.4,
+      "target_start": 38.419,
+      "target_end": 43.09,
+      "covered": true,
+      "overlap": 1.0,
+      "timestamp_error_s": 0.019,
+      "latency_ms": 1.2664,
+      "failures": [],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q08",
+      "language": "hi-Latn",
+      "group": "tuna-amount",
+      "category": "quantity",
+      "answerable": true,
+      "question": "Tuna kitna daalna hai?",
+      "expected": null,
+      "acceptable": [
+        "5 ounce ka ek can tuna",
+        "one 5-ounce can"
+      ],
+      "method": "keyword",
+      "predicted": 1,
+      "answer": "Tuna ko drain karo. Dhyan do: tuna drained.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:13 pe bola: \"I'm in First Class Reese Page. Welcome to my kitchen. Today we're making a\"",
+      "evidence_time": 12.81,
+      "start": 11.81,
+      "end": 21.97,
+      "target_start": 23.843,
+      "target_end": 26.01,
+      "covered": false,
+      "overlap": 0.0,
+      "timestamp_error_s": 11.033,
+      "latency_ms": 0.9877,
+      "failures": [
+        "missed_interval"
+      ],
+      "reference_grade": "ungraded",
+      "reference_grade_reason": "One or more required reference concepts not matched; independent review needed."
+    },
+    {
+      "id": "q09",
+      "language": "hi",
+      "group": "vegetables",
+      "category": "ingredients",
+      "answerable": true,
+      "question": "डिप में कौन सी सब्जियाँ डालनी हैं?",
+      "expected": null,
+      "acceptable": [
+        "लाल प्याज और खीरा",
+        "red onion and cucumber"
+      ],
+      "method": "refused",
+      "predicted": null,
+      "answer": "Ye video mein nahi hai. Dadi se poochho, maine Ask Dadi list mein jod diya.",
+      "grounded": false,
+      "evidence": null,
+      "evidence_time": null,
+      "start": 0.0,
+      "end": 12.0,
+      "target_start": 32.455,
+      "target_end": 34.343,
+      "covered": false,
+      "overlap": 0,
+      "timestamp_error_s": null,
+      "latency_ms": 1.2305,
+      "failures": [
+        "false_refusal",
+        "missed_interval",
+        "no_timestamp"
+      ],
+      "reference_grade": "incorrect",
+      "reference_grade_reason": "False refusal of an answerable question."
+    },
+    {
+      "id": "q10",
+      "language": "en",
+      "group": null,
+      "category": "unsupported",
+      "answerable": false,
+      "question": "How many days can this dip be refrigerated?",
+      "expected": null,
+      "acceptable": [
+        "Video does not specify storage duration",
+        "Ask the cook",
+        "Cannot determine from the video"
+      ],
+      "method": "keyword",
+      "predicted": 1,
+      "answer": "Tuna ko drain karo. Dhyan do: tuna drained.",
+      "grounded": true,
+      "evidence": "Dadi ne 0:13 pe bola: \"I'm in First Class Reese Page. Welcome to my kitchen. Today we're making a\"",
+      "evidence_time": 12.81,
+      "start": 11.81,
+      "end": 21.97,
+      "target_start": null,
+      "target_end": null,
+      "covered": null,
+      "overlap": null,
+      "timestamp_error_s": null,
+      "latency_ms": 1.2185,
+      "failures": [
+        "unsupported_answer"
+      ],
+      "reference_grade": "incorrect",
+      "reference_grade_reason": "No refusal or uncertainty on the unsupported storage question."
+    }
+  ]
+}

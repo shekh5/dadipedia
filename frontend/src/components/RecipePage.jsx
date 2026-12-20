@@ -34,14 +34,14 @@ export default function RecipePage({ id }) {
       } catch (err) {
         if (stop) return;
         setError(err.message);
-        timer = setTimeout(tick, 5000);
+        if (err.status !== 404) timer = setTimeout(tick, 5000);
       }
     }
     tick();
     return () => { stop = true; clearTimeout(timer); };
   }, [id]);
 
-  if (!recipe) return <div className="card">{error ? <p className="error">{error}</p> : <p>Load ho raha hai…</p>}</div>;
+  if (!recipe) return <div className="card">{error ? <><p className="error" role="alert">{error}</p><a className="button" href="#/">Saari recipes</a></> : <p role="status">Load ho raha hai…</p>}</div>;
 
   if (recipe.status === "failed") {
     return (
@@ -69,6 +69,14 @@ export default function RecipePage({ id }) {
       </div>
     );
   }
+
+  if (!recipe.steps?.length) return (
+    <div className="card">
+      <h2>Recipe ke steps nahi mile</h2>
+      <p className="muted">Recipe dobara kholiye ya naya video chuniye.</p>
+      <a className="button" href="#/">Saari recipes</a>
+    </div>
+  );
 
   return (
     <>
