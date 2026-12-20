@@ -307,6 +307,19 @@
         },
         "title": "Dadi Answers",
         "type": "array"
+      },
+      "created_at": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Unix seconds when the recipe was created",
+        "title": "Created At"
       }
     },
     "required": [

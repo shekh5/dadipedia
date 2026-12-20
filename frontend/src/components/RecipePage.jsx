@@ -63,11 +63,17 @@ export default function RecipePage({ id }) {
             <li key={s} className={i < current ? "done" : i === current ? "active" : ""}>{label}</li>
           ))}
         </ol>
-        <p className="muted">3 minute ke video mein lagbhag 2–3 minute lagte hain.</p>
+        <p className="muted">3 minute ke video mein lagbhag 2–3 minute lagte hain. Tab tak doosri recipes dekho; ye wahan bhi dikhegi.</p>
+        <a className="button ghost" href="#/">← Saari recipes</a>
         {error && <p className="error">{error}</p>}
       </div>
     );
   }
 
-  return <CookMode recipe={recipe} onChange={reload} />;
+  return (
+    <>
+      <a className="back" href="#/">← Saari recipes</a>
+      <CookMode recipe={recipe} onChange={reload} />
+    </>
+  );
 }

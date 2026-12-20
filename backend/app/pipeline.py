@@ -35,6 +35,7 @@ from backend.agent.transcript import Chunk, chunk_words, parse_words
 from backend.app.models import (
     AskResponse,
     AudioUrlResponse,
+    RecipeSummary,
     CreateRecipeResponse,
     ProcessResponse,
     Recipe,
@@ -73,6 +74,7 @@ class Backend:
     get_recipe: Callable[[str], Optional[Recipe]]
     # voice question audio (S3 key) -> text; None = voice not available (tests, missing client)
     transcribe_question: Optional[Callable[[str], str]] = None
+    list_recipes: Optional[Callable[[], list[Recipe]]] = None
 
 
 def real_backend() -> Backend:
@@ -88,6 +90,7 @@ def real_backend() -> Backend:
         put_recipe=dynamo.put_recipe,
         get_recipe=dynamo.get_recipe,
         transcribe_question=transcribe.transcribe_question,
+        list_recipes=dynamo.list_recipes,
     )
 
 
@@ -110,7 +113,7 @@ def create_recipe(b: Backend, title: str, cook_note: Optional[str]) -> CreateRec
     recipe_id = f"r_{uuid.uuid4().hex[:8]}"
     video_key = f"videos/{recipe_id}.mp4"
     b.put_recipe(Recipe(recipe_id=recipe_id, title=title, status=Status.uploaded,
-                        video_key=video_key, cook_note=cook_note))
+                        video_key=video_key, cook_note=cook_note, created_at=round(time.time(), 1)))
     # the browser must send the same Content-Type header, because it is part of the signature
     return CreateRecipeResponse(recipe_id=recipe_id, upload_url=b.presigned_put(video_key, "video/mp4"))
 
@@ -174,6 +177,29 @@ def get_recipe(b: Backend, recipe_id: str) -> Recipe:
     if recipe.video_key:
         recipe.video_url = b.presigned_get(recipe.video_key)  # per request, never stored
     return recipe
+
+
+LIBRARY_STATUSES = (Status.ready, Status.transcribing, Status.analysing)  # hide abandoned/failed uploads
+
+
+def summary(r: Recipe, video_url: Optional[str] = None) -> RecipeSummary:
+    timers = [s.timer.high for s in r.steps if s.timer]
+    cover = r.steps[min(2, len(r.steps) - 1)] if r.steps else None  # a cooking step looks better than step 1
+    return RecipeSummary(
+        recipe_id=r.recipe_id, title=r.title, status=r.status, step_count=len(r.steps),
+        cook_minutes=sum(timers) if timers else None, open_questions=len(r.ask_dadi),
+        cover_time=round(min(cover.start + 5, cover.end), 1) if cover else 0,
+        video_url=video_url, created_at=r.created_at,
+    )
+
+
+def list_recipes(b: Backend) -> list[RecipeSummary]:
+    """Library: newest first (recipes from before created_at existed go last)."""
+    if b.list_recipes is None:
+        return []
+    recipes = [r for r in b.list_recipes() if r.status in LIBRARY_STATUSES]
+    recipes.sort(key=lambda r: r.created_at or 0, reverse=True)
+    return [summary(r, b.presigned_get(r.video_key) if r.video_key else None) for r in recipes]
 
 
 _CHUNK_CACHE: dict[str, list[Chunk]] = {}

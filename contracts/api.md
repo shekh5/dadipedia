@@ -7,6 +7,7 @@ Changing this contract needs a PR approved by the backend lead and the frontend 
 | Method and path | Request body | Response |
 | --- | --- | --- |
 | `GET /health` | none | `{ok, mock_mode}` |
+| `GET /recipes` | none | `[RecipeSummary]`: library cards (ready + processing), newest first |
 | `POST /recipes` | `{title, cook_note?}` | `{recipe_id, upload_url}` → browser `PUT`s the mp4 to `upload_url` |
 | `POST /recipes/{id}/process` | none | `{recipe_id, status}` |
 | `GET /recipes/{id}` | none | full `Recipe` (poll until `status == "ready"`) |

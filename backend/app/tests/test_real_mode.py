@@ -46,6 +46,7 @@ class FakeAWS:
             job_status=self.job_status,
             put_recipe=self.put_recipe,
             get_recipe=lambda rid: item_to_recipe(self.items[rid]) if rid in self.items else None,
+            list_recipes=lambda: [item_to_recipe(i) for i in self.items.values()],
         )
 
     def start_job(self, name, media_key):
@@ -261,3 +262,29 @@ def test_translate_endpoint(aws, client, monkeypatch):
     client.get(f"/recipes/{rid}/translate?lang=en")
     assert len(calls) == 1  # cached
     assert client.get(f"/recipes/{rid}/translate?lang=xx").status_code == 422
+
+
+def test_library_lists_ready_and_processing_newest_first(aws, client, monkeypatch):
+    import itertools
+    clock = itertools.count(1000)
+    monkeypatch.setattr(pipeline.time, "time", lambda: next(clock))
+    old = _ready_recipe(client)                                   # ready
+    client.post("/recipes", json={"title": "abandoned"})          # uploaded, never processed: hidden
+    aws.job_states = ["IN_PROGRESS"]
+    new = client.post("/recipes", json={"title": "Til laddoo"}).json()["recipe_id"]
+    pipeline.TRANSCRIBE_TIMEOUT, saved = 0, pipeline.TRANSCRIBE_TIMEOUT
+    try:
+        client.post(f"/recipes/{new}/process")                    # times out -> failed: hidden
+    finally:
+        pipeline.TRANSCRIBE_TIMEOUT = saved
+    rows = client.get("/recipes").json()
+    assert [r["recipe_id"] for r in rows] == [old]
+    r = rows[0]
+    assert r["step_count"] == 6 and r["status"] == "ready" and r["video_url"].endswith("?get")
+    assert r["open_questions"] >= 1 and r["cover_time"] > 0 and r["created_at"]
+
+
+def test_library_in_mock_mode(monkeypatch, client):
+    monkeypatch.setattr(main, "MOCK_MODE", True)
+    rows = client.get("/recipes").json()
+    assert len(rows) == 1 and rows[0]["status"] == "ready"

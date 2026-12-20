@@ -73,9 +73,22 @@ class Recipe(BaseModel):
     flags: list[Flag] = Field(default_factory=list)
     ask_dadi: list[str] = Field(default_factory=list)
     dadi_answers: list[DadiAnswer] = Field(default_factory=list)
+    created_at: Optional[float] = Field(None, description="Unix seconds when the recipe was created")
 
 
 # ---- API request / response bodies ----
+
+class RecipeSummary(BaseModel):
+    """One card in the recipe library (GET /recipes)."""
+    recipe_id: str
+    title: str
+    status: Status
+    step_count: int = 0
+    cook_minutes: Optional[int] = Field(None, description="Sum of step timers (upper ends), if any")
+    open_questions: int = Field(0, description="Ask-Dadi questions still unanswered")
+    cover_time: float = Field(0, description="Seconds into the video for the card picture")
+    video_url: Optional[str] = None
+    created_at: Optional[float] = None
 
 class CreateRecipeRequest(BaseModel):
     title: str

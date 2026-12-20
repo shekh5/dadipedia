@@ -30,6 +30,7 @@ from backend.app.models import (
     DadiAnswerRequest,
     ProcessResponse,
     Recipe,
+    RecipeSummary,
     Status,
 )
 
@@ -80,6 +81,14 @@ def create_recipe(body: CreateRecipeRequest) -> CreateRecipeResponse:
     if MOCK_MODE:
         return CreateRecipeResponse(recipe_id=f"r_{uuid.uuid4().hex[:8]}", upload_url="https://example.com/mock-upload")
     return pipeline.create_recipe(get_backend(), body.title, body.cook_note)
+
+
+@app.get("/recipes", response_model=list[RecipeSummary])
+def list_recipes() -> list[RecipeSummary]:
+    """Recipe library: ready and in-progress recipes, newest first."""
+    if MOCK_MODE:
+        return [pipeline.summary(_demo_recipe())]
+    return pipeline.list_recipes(get_backend())
 
 
 @app.post("/recipes/{recipe_id}/process", response_model=ProcessResponse)
