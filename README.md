@@ -58,6 +58,13 @@ Every family has recipes that live only in Dadi's head and hands. She says **"it
 
 ## 🧠 How it works
 
+<p align="center">
+  <img src="docs/architecture.svg" alt="Dadipedia AWS architecture: browser, Amplify, Lambda with FastAPI and Strands agent, S3, Transcribe, Bedrock, DynamoDB" width="100%">
+</p>
+
+<details>
+<summary><b>Same flow as a Mermaid diagram</b></summary>
+
 ```mermaid
 flowchart LR
     U([👩 Browser<br/>React + Vite]) -- "1. presigned PUT (mp4)" --> S3[(Amazon S3<br/>videos · transcripts · voice)]
@@ -70,6 +77,8 @@ flowchart LR
     U -- "5. ask question" --> API
     API -- "{answer, step_n, start, end}" --> U
 ```
+
+</details>
 
 **The upload pipeline** (`backend/app/pipeline.py`):
 
@@ -241,8 +250,8 @@ Each part has its own guide: [backend](backend/README.md) · [frontend](frontend
 | --- | --- | --- | --- |
 | 👑 | Bhawani | [@shekh5](https://github.com/shekh5) | Team lead · backend + agent |
 | ☁️ | Prince | [@PrinnceKr18](https://github.com/PrinnceKr18) | AWS infra |
-| 🎨 | Ayush | [@Ayush32-ai](https://github.com/Ayush32-ai) | |
-| 📝 | Pranshu | [@pranshusharan10-hue](https://github.com/pranshusharan10-hue) | |
+| 🎨 | Pranshu | [@pranshusharan10-hue](https://github.com/pranshusharan10-hue) | Frontend + content |
+| 🎬 | Ayush | [@Ayush32-ai](https://github.com/Ayush32-ai) | Content + demo video |
 
 Contributing rules: [CONTRIBUTING.md](CONTRIBUTING.md)
 
