@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "source": "subtitle",
+  "provenance": "Independent published Wikimedia English captions, revision 1246171884, https://commons.wikimedia.org/wiki/TimedText:Get_Fit_Meal_Prep_-_Tuna_Salad_Dip_Recipe_(1014252).webm.en.srt. Public-domain U.S. Air Force video by Airman 1st Class Reese Page (DVIDS 1014252), approved substitute after the Fruit Salad original was verified silent. Captions with invalid or zero-length timings are excluded; reference answers and intervals are defined before ASR/model output. Step IDs deliberately unlabelled.",
+  "rights": "public-domain",
+  "video": "private/tuna-salad/tuna-salad.mp4",
+  "duration": 60.06,
+  "recipe": "private/tuna-salad/recipe.json",
+  "transcript": "private/tuna-salad/transcript.json",
+  "cases": [
+    {
+      "id": "q01",
+      "language": "en",
+      "category": "quantity",
+      "question": "How much tuna should be used?",
+      "answerable": true,
+      "group": "tuna-amount",
+      "evidence": {
+        "start": 23.843,
+        "end": 26.01
+      },
+      "acceptable": [
+        "One 5-ounce can of tuna",
+        "5 oz tuna",
+        "single five-ounce tin"
+      ]
+    },
+    {
+      "id": "q02",
+      "language": "en",
+      "category": "procedure",
+      "question": "What should you do to the tuna before adding the other ingredients?",
+      "answerable": true,
+      "evidence": {
+        "start": 26.01,
+        "end": 28.177
+      },
+      "acceptable": [
+        "Drain it",
+        "remove the liquid from the tuna"
+      ]
+    },
+    {
+      "id": "q03",
+      "language": "en",
+      "category": "ingredients",
+      "question": "What dairy ingredient is added after the tuna?",
+      "answerable": true,
+      "evidence": {
+        "start": 26.01,
+        "end": 28.177
+      },
+      "acceptable": [
+        "Greek yogurt",
+        "Greek yoghurt",
+        "Greek dahi"
+      ]
+    },
+    {
+      "id": "q04",
+      "language": "en",
+      "category": "ingredients",
+      "question": "Which three dressing ingredients are added after the yogurt?",
+      "answerable": true,
+      "evidence": {
+        "start": 28.177,
+        "end": 32.455
+      },
+      "acceptable": [
+        "Light mayonnaise, Dijon mustard and lemon juice",
+        "light mayo, Dijon and lemon juice"
+      ]
+    },
+    {
+      "id": "q05",
+      "language": "en",
+      "category": "ingredients",
+      "question": "Which vegetables are mixed into the dip?",
+      "answerable": true,
+      "group": "vegetables",
+      "evidence": {
+        "start": 32.455,
+        "end": 34.343
+      },
+      "acceptable": [
+        "Red onion and cucumber",
+        "lal pyaz and kheera"
+      ]
+    },
+    {
+      "id": "q06",
+      "language": "en",
+      "category": "ingredients",
+      "question": "Which seasonings go into the dip?",
+      "answerable": true,
+      "evidence": {
+        "start": 32.455,
+        "end": 36.455
+      },
+      "acceptable": [
+        "Garlic powder, salt and pepper to taste",
+        "lahsun powder, namak, kali mirch"
+      ]
+    },
+    {
+      "id": "q07",
+      "language": "en",
+      "category": "procedure",
+      "question": "What can you serve the dip with?",
+      "answerable": true,
+      "evidence": {
+        "start": 38.419,
+        "end": 43.09
+      },
+      "acceptable": [
+        "Crackers, bell peppers, carrots or pita chips",
+        "at least one of crackers, capsicum, carrots or pita chips"
+      ]
+    },
+    {
+      "id": "q08",
+      "language": "hi-Latn",
+      "category": "quantity",
+      "question": "Tuna kitna daalna hai?",
+      "answerable": true,
+      "group": "tuna-amount",
+      "evidence": {
+        "start": 23.843,
+        "end": 26.01
+      },
+      "acceptable": [
+        "5 ounce ka ek can tuna",
+        "one 5-ounce can"
+      ]
+    },
+    {
+      "id": "q09",
+      "language": "hi",
+      "category": "ingredients",
+      "question": "डिप में कौन सी सब्जियाँ डालनी हैं?",
+      "answerable": true,
+      "group": "vegetables",
+      "evidence": {
+        "start": 32.455,
+        "end": 34.343
+      },
+      "acceptable": [
+        "लाल प्याज और खीरा",
+        "red onion and cucumber"
+      ]
+    },
+    {
+      "id": "q10",
+      "language": "en",
+      "category": "unsupported",
+      "question": "How many days can this dip be refrigerated?",
+      "answerable": false,
+      "acceptable": [
+        "Video does not specify storage duration",
+        "Ask the cook",
+        "Cannot determine from the video"
+      ]
+    }
+  ]
+}

@@ -62,6 +62,7 @@ export function startListening({ onText, onState, lang = "en-IN" }) {
   rec.continuous = true;
   rec.interimResults = false;
   let stopped = false;
+  let denied = false;
   rec.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -71,11 +72,12 @@ export function startListening({ onText, onState, lang = "en-IN" }) {
   rec.onerror = (e) => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       stopped = true;
+      denied = true;
       onState?.("denied");
     }
   };
   rec.onend = () => {
-    if (stopped) return onState?.("off");
+    if (stopped) return onState?.(denied ? "denied" : "off");
     setTimeout(() => { if (!stopped) try { rec.start(); } catch { /* already started */ } }, 250);
   };
   try { rec.start(); onState?.("on"); } catch { onState?.("off"); }
@@ -129,12 +131,14 @@ export function chime() {
 export function listenOnce({ lang = "en-IN", onInterim, onFinal, onError, onEnd }) {
   if (!SR) return null;
   stopSpeaking();
-  const rec = new SR();
+  let rec;
+  try { rec = new SR(); } catch { onError?.("start-failed"); return null; }
   rec.lang = lang;
   rec.continuous = false;
   rec.interimResults = true;
   rec.maxAlternatives = 1;
   let finalText = "";
+  let ended = false;
   rec.onresult = (e) => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -146,6 +150,8 @@ export function listenOnce({ lang = "en-IN", onInterim, onFinal, onError, onEnd 
   };
   rec.onerror = (e) => { if (e.error !== "aborted") onError?.(e.error); };
   rec.onend = () => {
+    if (ended) return;
+    ended = true;
     const text = finalText.replace(/\s+/g, " ").trim();
     if (text) onFinal?.(text);
     onEnd?.(Boolean(text));

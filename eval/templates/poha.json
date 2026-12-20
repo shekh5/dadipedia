@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "source": "human",
+  "provenance": "",
+  "rights": null,
+  "video": "poha.mp4",
+  "duration": null,
+  "recipe": "recipe.json",
+  "transcript": "transcript.json",
+  "reference_steps": [
+    {
+      "start": null,
+      "end": null
+    }
+  ],
+  "cases": [
+    {
+      "id": "q01",
+      "language": "hi-Latn",
+      "question": "Poha ready kaise pata chalega?",
+      "answerable": null,
+      "step": null,
+      "evidence": {
+        "start": null,
+        "end": null
+      },
+      "acceptable": []
+    }
+  ]
+}

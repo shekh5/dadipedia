@@ -104,8 +104,9 @@ def test_full_flow_upload_process_poll_ask(aws, client):
     r = client.post(f"/recipes/{rid}/ask", json={"question": "Kaise pata chalega gajar ready hai?"})
     ans = r.json()
     step3 = recipe["steps"][2]
-    assert ans["step_n"] == 3 and ans["start"] == step3["start"]
-    assert ans["end"] == min(step3["end"], step3["start"] + 12)  # short clip, not the whole step
+    assert ans["step_n"] == 3 and ans["evidence_time"] == 55.1
+    assert step3["start"] <= ans["start"] <= 55.1 < 57.8 <= ans["end"] <= step3["end"]
+    assert ans["end"] - ans["start"] <= 12
 
 
 def test_process_is_idempotent(aws, client):
@@ -221,6 +222,7 @@ def test_room_chatter_is_not_added_to_ask_dadi(aws, client):
     r = client.post(f"/recipes/{rid}/ask", json={"question": chatter}).json()
     assert r["grounded"] is False
     assert chatter not in client.get(f"/recipes/{rid}").json()["ask_dadi"]
+    assert "jod diya" not in r["answer"]
 
 def test_grounded_answer_has_evidence(aws, client):
     rid = _ready_recipe(client)

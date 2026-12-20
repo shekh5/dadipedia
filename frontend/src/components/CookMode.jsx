@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AskBox from "./AskBox.jsx";
 import { Badge, fmt } from "./ui.jsx";
-import { ask, LANGS, translateRecipe } from "../api.js";
+import { ask, LANGS, translateRecipe, USE_MOCK } from "../api.js";
 import { useThumbnails, useTimers } from "../hooks.js";
+import { createPlayer, hasVideoEvidence, isLaterReply } from "../playback.js";
 import { scaleValue, SERVINGS } from "../scale.js";
 import { CAN_LISTEN, CAN_SPEAK, chime, parseUtterance, speak, startListening, stopSpeaking } from "../speech.js";
 
-const LEAD_IN = 1; // seconds before the clip, so the key words aren't cut
 const READY_CLIP = 10; // "what ready looks like" = the last seconds of the step
 
 export default function CookMode({ recipe, onChange }) {
   const videoRef = useRef(null);
-  const stopAt = useRef(null);
+  const clipGeneration = useRef(0);
   const [activeStep, setActiveStep] = useState(null);
+  const [playError, setPlayError] = useState("");
+  const [player] = useState(() => createPlayer(setActiveStep, setPlayError));
   const [answer, setAnswer] = useState(null);
   const [factor, setFactor] = useState(1);
   const [lang, setLang] = useState("");
@@ -31,45 +33,31 @@ export default function CookMode({ recipe, onChange }) {
   const stepByN = (n) => recipe.steps.find((s) => s.n === n);
 
   // ---------- video clips ----------
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return undefined;
-    const onTime = () => {
-      if (stopAt.current !== null && v.currentTime >= stopAt.current) {
-        v.pause();
-        stopAt.current = null;
-      }
-    };
-    v.addEventListener("timeupdate", onTime);
-    return () => v.removeEventListener("timeupdate", onTime);
-  }, [cors]);
-
   const playClip = useCallback((start, end, stepN) => {
+    clipGeneration.current += 1;
     const v = videoRef.current;
-    if (stepN) setActiveStep(stepN);
-    if (!v) return;
-    v.currentTime = Math.max(0, start - LEAD_IN);
-    stopAt.current = end;
-    v.play().catch(() => {}); // autoplay can be blocked until the user taps; the tap itself counts
-    v.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, []);
+    player.play(v, start, end, stepN);
+    v?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [player]);
 
   const talk = (text) => (handsFree || voiceOn ? speak(text) : Promise.resolve());
 
   // ---------- answers ----------
   // Asked by voice -> answered by voice: speak first, then play Dadi's clip (never both at once).
   async function showAnswer(a, { voice = false } = {}) {
+    const generation = ++clipGeneration.current;
     setAnswer(a);
-    if (a.step_n && a.grounded !== false) setActiveStep(a.step_n);
+    if (a.step_n && hasVideoEvidence(a)) setActiveStep(a.step_n);
     if (a.grounded === false) onChange?.(); // the question was added to Ask Dadi: refresh the list
+    if (voice || handsFree || voiceOn) player.cancel(videoRef.current);
     await (voice ? speak(a.answer) : talk(a.answer));
-    if (a.grounded !== false) playClip(a.start, a.end, a.step_n);
+    if (generation === clipGeneration.current && hasVideoEvidence(a)) playClip(a.start, a.end, a.step_n);
   }
 
   // Mic is about to listen: silence the video and our own voice so only the cook is heard.
   function quietForMic() {
-    videoRef.current?.pause();
-    stopAt.current = null;
+    clipGeneration.current += 1;
+    player.cancel(videoRef.current);
     stopSpeaking();
   }
 
@@ -117,7 +105,7 @@ export default function CookMode({ recipe, onChange }) {
 
   // ---------- hands-free ----------
   const handlers = useRef({});
-  handlers.current = { askText, goToStep, startTimer, playClip, activeStep };
+  handlers.current = { askText, goToStep, startTimer, playClip, activeStep, quietForMic };
 
   useEffect(() => {
     if (!handsFree) return undefined;
@@ -130,13 +118,13 @@ export default function CookMode({ recipe, onChange }) {
         const h = handlers.current;
         const cur = h.activeStep || 0;
         const v = videoRef.current;
-        if (cmd.kind === "wake" || cmd.kind === "question") { v?.pause(); stopAt.current = null; } // hear the cook, not the video
+        if (cmd.kind === "wake" || cmd.kind === "question") h.quietForMic(); // hear the cook, not the video
         if (cmd.kind === "wake") speak("Haan beta, poochho.");
         else if (cmd.kind === "next") h.goToStep(cur + 1);
         else if (cmd.kind === "prev") h.goToStep(Math.max(1, cur - 1));
         else if (cmd.kind === "repeat") h.goToStep(cur || 1);
-        else if (cmd.kind === "stop") { v?.pause(); stopSpeaking(); }
-        else if (cmd.kind === "play") v?.play().catch(() => {});
+        else if (cmd.kind === "stop") h.quietForMic();
+        else if (cmd.kind === "play") v?.play().catch(() => setPlayError("Video play nahi hua. Dobara koshish karein."));
         else if (cmd.kind === "timer") h.startTimer(cur || 1);
         else if (cmd.kind === "question") h.askText(cmd.text);
       },
@@ -147,7 +135,7 @@ export default function CookMode({ recipe, onChange }) {
 
   // ---------- language ----------
   useEffect(() => {
-    if (!lang) { setTranslated(null); setLangState(""); return undefined; }
+    if (!lang) { setTranslated(null); return undefined; }
     let stale = false;
     setLangState("loading");
     translateRecipe(recipe.recipe_id, lang)
@@ -159,27 +147,45 @@ export default function CookMode({ recipe, onChange }) {
   // ---------- thumbnails ----------
   const thumbs = useThumbnails(cors ? recipe.video_url : "", recipe.steps.map((s) => ({ n: s.n, t: Math.min(s.start + 3, s.end - 0.5) })));
 
-  const flagsFor = (n) => (view.flags || []).filter((f) => f.step_n === n);
+  // Translations keep the original flag order but translate the reason.
+  const flags = (view.flags || []).map((f, i) => ({ ...f, later: isLaterReply(recipe.flags[i]) }));
+  const flagsFor = (n) => flags.filter((f) => f.step_n === n);
   const scaled = (f) => ({ ...f, value: f.label === "missing" ? f.value : scaleValue(f.value, factor) });
 
   return (
     <div className="cook">
-      <div className="player">
+      {USE_MOCK && <p className="muted small demo-note">Demo recipe and answers · Selected video stays on this device.</p>}
+      <div className={recipe.video_url ? "player" : "player player-empty"}>
         {recipe.video_url ? (
           <video
             key={cors ? "cors" : "plain"}
             ref={videoRef}
             src={recipe.video_url}
             crossOrigin={cors ? "anonymous" : undefined}
-            onError={() => cors && setCors(false)}
+            onLoadedMetadata={(e) => player.loaded(e.currentTarget)}
+            onTimeUpdate={(e) => player.tick(e.currentTarget)}
+            onSeeking={(e) => player.seeking(e.currentTarget)}
+            onSeeked={(e) => player.seeked(e.currentTarget, recipe.steps)}
+            onError={() => { player.mediaError(cors); if (cors) setCors(false); }}
             controls
             playsInline
             preload="auto"
           />
         ) : (
-          <div className="novideo">Mock mode: upload page se video chuniye ya VITE_MOCK_VIDEO_URL set kijiye</div>
+          <div className="novideo">
+            <strong>Video available nahi hai</strong>
+            <p>{USE_MOCK ? "Select a local MP4 to play with the predefined demo steps." : "Video load nahi hua. Recipe dobara kholiye ya naya video chuniye."}</p>
+            <a className="button" href="#/new">Select Video</a>
+          </div>
         )}
       </div>
+
+      {playError && (
+        <div className="card error" role="alert">
+          {playError}{" "}
+          {recipe.video_url && <button onClick={() => player.replay(videoRef.current)}>▶ Phir se chalao</button>}
+        </div>
+      )}
 
       <HandsFreeBar
         on={handsFree}
@@ -220,7 +226,7 @@ export default function CookMode({ recipe, onChange }) {
           </label>
           <label className="inline">
             Bhasha
-            <select value={lang} onChange={(e) => setLang(e.target.value)} disabled={langState === "loading"}>
+            <select value={lang} onChange={(e) => { setLangState(""); setLang(e.target.value); }} disabled={langState === "loading"}>
               {LANGS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           </label>
@@ -228,6 +234,7 @@ export default function CookMode({ recipe, onChange }) {
       </div>
       {langState === "loading" && <p className="muted small">Translate ho raha hai (Bedrock)…</p>}
       {langState && langState !== "loading" && <p className="error small">{langState}</p>}
+      {USE_MOCK && lang && <p className="muted small">Demo mode mein recipe text unchanged hai.</p>}
       {factor !== 1 && (
         <p className="muted small">
           Amounts ×{factor} kar diye. Said/estimated label wahi hai; "missing" missing hi rahega. Time thoda zyada lag sakta hai.
@@ -271,7 +278,7 @@ export default function CookMode({ recipe, onChange }) {
         })}
       </ol>
 
-      <AndaazSummary flags={(view.flags || []).map(scaled)} onPlay={playClip} />
+      <AndaazSummary flags={flags.map(scaled)} onPlay={playClip} />
       <AskDadi recipe={recipe} view={view} />
     </div>
   );
@@ -281,12 +288,13 @@ function HandsFreeBar({ on, setOn, state, heard, voiceOn, setVoiceOn }) {
   return (
     <div className={`card handsfree ${on ? "on" : ""}`}>
       <div className="row">
-        <button className={on ? "primary" : ""} onClick={() => setOn(!on)} disabled={!CAN_LISTEN}>
+        <button className={on ? "primary" : ""} onClick={() => setOn(!on)} disabled={!CAN_LISTEN} aria-pressed={on}>
           🙌 Hands-free {on ? "ON" : "OFF"}
         </button>
         {CAN_SPEAK && !on && (
-          <label className="inline small">
-            <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} /> 🔊 Jawab bolke sunao
+          <label className="voice-toggle">
+            <input type="checkbox" role="switch" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
+            <span>Jawab bolke sunao</span>
           </label>
         )}
         {on && <span className={`listen-dot ${state === "on" ? "live" : ""}`} aria-hidden />}
@@ -310,16 +318,16 @@ function AnswerCard({ answer, onPlay, onSpeak }) {
     <div className={`card answer ${cls}`} aria-live="polite">
       {answer.question && <p className="muted">“{answer.question}”</p>}
       <p className="answer-text">{answer.answer}</p>
-      {answer.evidence && (
+      {answer.evidence && (hasVideoEvidence(answer) ? (
         <button className="evidence" onClick={() => onPlay(answer.evidence_time, answer.evidence_time + 8, answer.step_n)}>
           📍 {answer.evidence}
         </button>
-      )}
+      ) : <p className="muted small">{answer.evidence}</p>)}
       {answer.grounded === false && (
-        <p className="small">🙏 Hum andaaza nahi lagate. Ye sawaal neeche “Dadi se poochiye” mein jod diya hai.</p>
+        <p className="small">🙏 Video mein jawab nahi mila. Dadi se pooch sakte hain.</p>
       )}
       <div className="row">
-        {answer.grounded !== false && !answer.pending && !answer.error && (
+        {hasVideoEvidence(answer) && (
           <button className="ghost" onClick={() => onPlay(answer.start, answer.end, answer.step_n)}>
             ▶ Step {answer.step_n} · {fmt(answer.start)}–{fmt(answer.end)} phir se dekho
           </button>
@@ -350,6 +358,7 @@ function AndaazSummary({ flags, onPlay }) {
 
 function AskDadi({ recipe, view }) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const questions = recipe.ask_dadi || [];
   const answers = recipe.dadi_answers || [];
   if (!questions.length && !answers.length) return null;
@@ -358,9 +367,14 @@ function AskDadi({ recipe, view }) {
     + questions.map((q, i) => `${i + 1}. ${q}`).join("\n")
     + `\n\nYahan bolke jawab do: ${link}`;
   async function copy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyError("");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError("Copy nahi hua. WhatsApp link ya browser ka address copy karein.");
+    }
   }
   return (
     <section className="card askdadi-card">
@@ -375,6 +389,7 @@ function AskDadi({ recipe, view }) {
             <button onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button>
             <a className="button ghost" href={`#/r/${recipe.recipe_id}/dadi`}>Dadi ka page kholo ↗</a>
           </div>
+          {copyError && <p className="error" role="alert">{copyError}</p>}
         </>
       ) : (
         <p className="muted">Saare sawaalon ke jawab mil gaye. 🙏</p>

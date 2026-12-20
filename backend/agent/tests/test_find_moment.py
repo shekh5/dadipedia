@@ -220,7 +220,9 @@ def test_llm_evidence_uses_chunk_time():
     resp, _ = answer_question(RECIPE, "Doodh kab daalna hai?",
                               lambda s, u: AskDraft(step_n=4, chunk=1, answer="Ab doodh daalo.", evidence="bas ab doodh daalo"),
                               chunks)
-    assert resp.evidence == 'Dadi ne 1:19 pe bola: "bas ab doodh daalo"' and resp.evidence_time == 79.0
+    assert resp.evidence.startswith('Dadi ne 1:19 pe bola: "bas ab doodh daalo"')
+    assert resp.evidence_time == 79.0
+    assert "Andaaz ki wajah:" in resp.evidence and "cook note:" in resp.evidence
 
 
 def test_how_many_days_is_not_an_amount_question():

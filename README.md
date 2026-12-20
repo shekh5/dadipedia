@@ -22,7 +22,7 @@ Ask *"Kaise pata chalega gajar ready hai?"* and Dadipedia answers in one line **
 ![DynamoDB](https://img.shields.io/badge/DynamoDB-4053D6?style=for-the-badge&logo=amazondynamodb&logoColor=white)
 ![AWS Lambda](https://img.shields.io/badge/AWS_Lambda-FF9900?style=for-the-badge&logo=awslambda&logoColor=white)
 
-![Tests](https://img.shields.io/badge/tests-163_passing-success?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-offline_suite-success?style=flat-square&logo=pytest&logoColor=white)
 ![Region](https://img.shields.io/badge/region-ap--south--1_(Mumbai)-orange?style=flat-square)
 ![Hackathon](https://img.shields.io/badge/WeMakeDevs_×_AWS-Winter_Hacks_2026-blue?style=flat-square)
 
@@ -47,8 +47,8 @@ Every family has recipes that live only in Dadi's head and hands. She says **"it
 | 🎬 | **Video → steps** | Upload a Hinglish cooking video. Amazon Transcribe and a Strands agent on Bedrock split it into 4–6 clickable steps, each with Dadi's own quote and *"look for"* cues. |
 | 🎯 | **Ask, and see the clip** | Ask by text or voice. You get a ≤ 20-word Hinglish answer, and the video jumps to the exact moment (seek to `start`, pause at `end`). |
 | 🏷️ | **Said / Estimated / Missing** | Every amount carries a label. Vague words ("itna", "thoda", "andaaz se") are never shown as a bare number. An estimate always carries a reason. |
-| 🧾 | **Grounded answers** | Each answer cites its evidence: `Dadi ne 0:49 pe bola: "gajar thode soft ho gaye"`. If the video doesn't answer the question, the app says so. It doesn't guess. |
-| 👵 | **Ask Dadi loop** | Unanswered questions go to an *Ask Dadi* list, shared over WhatsApp. When Dadi replies (voice or text), the matching amounts switch to **said**. |
+| 🧾 | **Grounded answers** | Video-backed answers cite their evidence: `Dadi ne 0:49 pe bola: "gajar thode soft ho gaye"`. The app aims to refuse unsupported questions and labels later replies separately. |
+| 👵 | **Ask Dadi loop** | Unanswered cooking questions can enter an *Ask Dadi* list, shared over WhatsApp. When Dadi replies (voice or text), the matching amounts switch to **said**. Short chatter is filtered out. |
 | 🙌 | **Hands-free cook mode** | Say **"Dadi, …"** (wake word) and the answer is spoken aloud with an Indian-English voice. You don't have to touch the screen. |
 | ⏲️ | **Step timers** | *"Jab tak naram na ho"* becomes a 15–20 min timer, labelled said/estimated like amounts. When it ends, the app plays the *"ready kaisa dikhta hai"* clip. |
 | ⚖️ | **Servings scaler** | Scale every *said* amount to ½×, 1× or 2× Dadi's batch. Vague amounts stay vague, on purpose. |
@@ -115,14 +115,14 @@ flowchart TD
 | Layer | Technology | Why |
 | --- | --- | --- |
 | **Frontend** | React 19, Vite 7, hash router | Fast dev loop. Static build hosts anywhere (Amplify). |
-| **Voice** | Web Speech API (SpeechRecognition + speechSynthesis) | Wake word and spoken answers in the browser, at no cost. |
+| **Voice** | Web Speech API (SpeechRecognition + speechSynthesis) | Wake word, live browser recognition and spoken answers. Amazon Transcribe fallback for failed or unsupported browser recognition. |
 | **API** | FastAPI, Pydantic v2, Uvicorn, Mangum | Typed contracts, auto `/docs`. The same app runs locally or on Lambda. |
 | **Agent** | Strands Agents (AWS open source) | Structured output into Pydantic models with very little glue code. |
 | **LLM** | Amazon Bedrock: `apac.amazon.nova-pro-v1:0` | Available in ap-south-1 and handles Hinglish well. The model choice lives in one file (`backend/agent/config.py`). |
 | **Speech to text** | Amazon Transcribe (`hi-IN` + custom vocabulary) | Word timestamps make clip-accurate answers possible. |
 | **Storage** | Amazon S3 (presigned URLs), Amazon DynamoDB (on-demand) | Private bucket, browser uploads directly. Pay-per-request table. |
-| **Deploy** | AWS Lambda + Function URL, AWS Amplify Hosting, boto3 / SAM scripts | Serverless, free tier at demo scale. |
-| **Testing** | pytest (163 tests), GitHub Actions | Real-mode tests use a fake AWS layer, so CI needs no keys. |
+| **Deploy** | AWS Lambda + Function URL, AWS Amplify Hosting, boto3 / SAM scripts | Serverless, usage-based billing. Confirm AWS credits and spending approval before live processing. |
+| **Testing** | pytest, Node playback tests, Chromium QA, GitHub Actions | Real-mode tests use a fake AWS layer, so CI needs no keys. |
 
 ## 🚀 Quick start
 
@@ -182,7 +182,7 @@ Open **http://localhost:5173**. Demo trick: open a recipe as `#/r/<id>?fast` and
 ### 4. Tests
 
 ```bash
-python -m pytest -q        # 163 tests, no AWS keys needed
+python -m pytest -q        # offline tests, no AWS keys needed
 ```
 
 ## 🔌 API
@@ -236,6 +236,16 @@ Each part has its own guide: [backend](backend/README.md) · [frontend](frontend
 | **AWS Lambda** + Function URL | Serverless API, async pipeline by self-invocation |
 | **AWS Amplify Hosting** | Static frontend over HTTPS |
 | **AWS IAM** | Least-privilege policies scoped to `dadipedia-*` resources |
+
+## Evaluation and QA
+
+The [offline evaluation](eval/README.md) covers 24 questions on the handwritten halwa fixtures. The updated retrieval logic covered 13 of 18 annotated speech intervals, up from 11. Both versions found the expected step for 13 of 19 answerable questions. Run `python -m eval.run_eval` from the repository root. Real-video segmentation and human-graded model accuracy await independent annotations.
+
+See the [local QA report](docs/qa-report.md) for browser regression tests, screenshots, supported input formats and remaining live-integration checks. The upload workflow accepts local MP4 recordings. YouTube URL ingestion is unsupported.
+
+**Real-video pilot (20 Dec 2026).** One previously unseen public-domain tuna salad cooking video (U.S. Air Force, Airman 1st Class Reese Page, DVIDS 1014252) was genuinely uploaded, transcribed, processed with Nova Pro and persisted in DynamoDB. Ten independently captioned reference questions produced 10/10 reference-rule matches, with 7/9 full evidence intervals, 87.8% mean evidence overlap and a correct refusal on the single unsupported question. Median/p95 QA latency was 1.11/2.94 seconds. Human answer grading and step segmentation ground truth remain unavailable. This is a separate small pilot from the handwritten halwa benchmark. [Real-video results and source attribution](docs/live-evaluation.md) · [2:45 demo recording script](docs/demo-script.md).
+
+**Post-merge live QA (20 Dec 2026).** Ten fresh Nova Pro requests evaluated the updated timing and amount prompt using the same retained recipe, transcript and questions. Full interval containment remained 7/9, mean overlap 87.8%, mean timestamp error 2.849 s, multilingual step agreement 2/2 and correct refusal 1/1. Eight of ten responses matched the unchanged reference rules. The two tuna quantity answers gave five ounces but omitted the can/tin detail, leaving them ungraded. Median/p95 latency was 1.01/3.04 s. Estimated additional Bedrock cost was $0.015512, with no repeat upload, transcription or recipe extraction. [Fresh results and prior comparison](docs/live-evaluation.md#post-merge-live-qa-comparison) · [Final captured answers](eval/results/tuna-salad/post-merge/report.md).
 
 ## 🗺 Roadmap
 

@@ -11,9 +11,12 @@ export function Badge({ flag, onPlay, scaled = false }) {
   const words = flag.phrase.split(" ");
   const base = /\d/.test(flag.phrase) && flag.value ? words.filter((w) => !/\d/.test(w) && !/^(g|kg|ml|cup|chammach|katori|litre|tbsp|tsp)$/i.test(w)).join(" ") || flag.phrase : flag.phrase;
   const value = flag.value ? ` · ${flag.value}` : "";
+  if (flag.later) {
+    return <span className="badge said" title={flag.reason}><strong>Dadi ka jawab</strong><span>{base}{value}</span></span>;
+  }
   return (
     <button className={`badge ${flag.label}`} onClick={onPlay} title={flag.reason || ""}>
-      <strong>{LABELS[flag.label] || flag.label}</strong> {base}{value}{scaled && flag.value ? " ×" : ""} ▶
+      <strong>{LABELS[flag.label] || flag.label}</strong><span>{base}{value}{scaled && flag.value ? " ×" : ""} ▶</span>
     </button>
   );
 }
