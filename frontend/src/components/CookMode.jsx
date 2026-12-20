@@ -57,12 +57,20 @@ export default function CookMode({ recipe, onChange }) {
   const talk = (text) => (handsFree || voiceOn ? speak(text) : Promise.resolve());
 
   // ---------- answers ----------
-  async function showAnswer(a) {
+  // Asked by voice -> answered by voice: speak first, then play Dadi's clip (never both at once).
+  async function showAnswer(a, { voice = false } = {}) {
     setAnswer(a);
     if (a.step_n && a.grounded !== false) setActiveStep(a.step_n);
     if (a.grounded === false) onChange?.(); // the question was added to Ask Dadi: refresh the list
-    await talk(a.answer);
+    await (voice ? speak(a.answer) : talk(a.answer));
     if (a.grounded !== false) playClip(a.start, a.end, a.step_n);
+  }
+
+  // Mic is about to listen: silence the video and our own voice so only the cook is heard.
+  function quietForMic() {
+    videoRef.current?.pause();
+    stopAt.current = null;
+    stopSpeaking();
   }
 
   async function askText(text) {
@@ -122,6 +130,7 @@ export default function CookMode({ recipe, onChange }) {
         const h = handlers.current;
         const cur = h.activeStep || 0;
         const v = videoRef.current;
+        if (cmd.kind === "wake" || cmd.kind === "question") { v?.pause(); stopAt.current = null; } // hear the cook, not the video
         if (cmd.kind === "wake") speak("Haan beta, poochho.");
         else if (cmd.kind === "next") h.goToStep(cur + 1);
         else if (cmd.kind === "prev") h.goToStep(Math.max(1, cur - 1));
@@ -196,7 +205,7 @@ export default function CookMode({ recipe, onChange }) {
         );
       })}
 
-      <AskBox recipeId={recipe.recipe_id} onAnswer={showAnswer} onAskText={askText} />
+      <AskBox recipeId={recipe.recipe_id} onAnswer={showAnswer} onVoiceStart={quietForMic} micBusy={handsFree} />
 
       {answer && <AnswerCard answer={answer} onPlay={playClip} onSpeak={() => speak(answer.answer)} />}
 

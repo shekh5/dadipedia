@@ -1,18 +1,29 @@
 import { useRef, useState } from "react";
 import { ask, askByVoice } from "../api.js";
+import { CAN_LISTEN, listenOnce, stripWake } from "../speech.js";
 
 const SUGGESTIONS = ["Kaise pata chalega gajar ready hai?", "Doodh kab daalna hai?", "Cheeni kitni daalni hai?"];
 
-export default function AskBox({ recipeId, onAnswer }) {
-  const [question, setQuestion] = useState("");
-  const [state, setState] = useState("idle"); // idle | asking | recording | listening
-  const [error, setError] = useState("");
-  const recorder = useRef(null);
+const MIC_ERRORS = {
+  "not-allowed": "Mic ki permission dijiye (address bar mein 🔒 dabaiye).",
+  "service-not-allowed": "Mic ki permission dijiye (address bar mein 🔒 dabaiye).",
+  "no-speech": "Kuch suna nahi. Mic ke paas aakar dobara boliye.",
+  "audio-capture": "Mic nahi mila. Headphone/mic check kijiye.",
+  network: "Voice ke liye internet chahiye. Tab tak type karke poochiye.",
+};
 
-  async function run(fn) {
+// onAnswer(answer, { voice }) : voice=true means the question was spoken, so the answer is spoken too.
+// onVoiceStart() : the page pauses the video, so the mic hears you and not Dadi's video.
+export default function AskBox({ recipeId, onAnswer, onVoiceStart, micBusy = false }) {
+  const [question, setQuestion] = useState("");
+  const [state, setState] = useState("idle"); // idle | asking | hearing | recording | listening
+  const [error, setError] = useState("");
+  const stopRef = useRef(null);
+
+  async function run(fn, opts = {}) {
     setError("");
     try {
-      onAnswer(await fn());
+      onAnswer(await fn(), opts); // speaking + clip continue in the page; the box is free again
     } catch (err) {
       setError(/not wired|501/i.test(err.message) ? "Voice abhi ready nahi hai, type karke poochiye." : err.message);
     } finally {
@@ -27,13 +38,30 @@ export default function AskBox({ recipeId, onAnswer }) {
     run(() => ask(recipeId, text.trim()));
   }
 
-  async function toggleMic() {
-    if (state === "recording") {
-      recorder.current?.stop();
-      return;
-    }
-    if (state !== "idle") return;
+  // Chrome / Edge: live recognition in the browser, words appear as you speak.
+  function listenLive() {
+    onVoiceStart?.();
+    setError("");
+    setQuestion("");
+    setState("hearing");
+    stopRef.current = listenOnce({
+      onInterim: (t) => setQuestion(t),
+      onFinal: (t) => {
+        const q = stripWake(t);
+        setQuestion(q);
+        setState("asking");
+        run(() => ask(recipeId, q), { voice: true });
+      },
+      onError: (code) => setError(MIC_ERRORS[code] || "Mic se sun nahi paaye, dobara try kijiye."),
+      onEnd: (gotText) => { stopRef.current = null; if (!gotText) setState("idle"); },
+    });
+    if (!stopRef.current) setState("idle");
+  }
+
+  // Other browsers: record a clip, upload to S3, Amazon Transcribe turns it into text (10–30 s).
+  async function recordAndUpload() {
     try {
+      onVoiceStart?.();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const type = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
       const rec = new MediaRecorder(stream, { mimeType: type });
@@ -42,9 +70,9 @@ export default function AskBox({ recipeId, onAnswer }) {
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         setState("listening");
-        run(() => askByVoice(recipeId, new Blob(parts, { type })));
+        run(() => askByVoice(recipeId, new Blob(parts, { type })), { voice: true });
       };
-      recorder.current = rec;
+      stopRef.current = () => rec.stop();
       rec.start();
       setState("recording");
       setTimeout(() => rec.state === "recording" && rec.stop(), 10000); // max 10 s
@@ -53,23 +81,47 @@ export default function AskBox({ recipeId, onAnswer }) {
     }
   }
 
-  const status = { asking: "Dadi ka video dekh rahe hain…", recording: "Bolo… (dobara dabao to rukega)", listening: "Sun rahe hain… (10–30 s)" }[state];
+  function toggleMic() {
+    if (state === "hearing" || state === "recording") {
+      stopRef.current?.(); // stop now; what was heard so far is sent
+      return;
+    }
+    if (state !== "idle") return;
+    if (CAN_LISTEN) listenLive();
+    else recordAndUpload();
+  }
+
+  const status = {
+    asking: "Dadi ka video dekh rahe hain…",
+    hearing: "🎙️ Sun rahe hain… boliye. Rukte hi sawaal chala jaayega.",
+    recording: "Bolo… (dobara dabao to rukega)",
+    listening: "Sun rahe hain… (10–30 s)",
+  }[state];
+  const micOn = state === "hearing" || state === "recording";
 
   return (
-    <div className="card askbox">
+    <div className={`card askbox ${micOn ? "hearing" : ""}`}>
       <form onSubmit={submit} className="row">
         <input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ab kya karun? Poochiye…"
+          placeholder={micOn ? "Boliye…" : "Ab kya karun? Poochiye ya 🎤 dabaiye"}
           aria-label="question"
           disabled={state !== "idle"}
         />
-        <button className={`mic ${state === "recording" ? "on" : ""}`} type="button" onClick={toggleMic} aria-label="ask by voice" disabled={state === "asking" || state === "listening"}>
-          🎤
+        <button
+          className={`mic ${micOn ? "on" : ""}`}
+          type="button"
+          onClick={toggleMic}
+          aria-label={micOn ? "stop listening" : "ask by voice"}
+          title={micBusy ? "Hands-free chalu hai: bas 'Dadi, …' boliye" : "Bolkar poochiye"}
+          disabled={micBusy || state === "asking" || state === "listening"}
+        >
+          {micOn ? "⏹" : "🎤"}
         </button>
         <button className="primary" disabled={state !== "idle" || !question.trim()}>Poocho</button>
       </form>
+      {micBusy && <p className="muted small">Hands-free chalu hai: mic button ki zaroorat nahi, bas “Dadi, …” boliye.</p>}
       {status && <p className="muted small">{status}</p>}
       {error && <p className="error">{error}</p>}
       <div className="suggestions">
